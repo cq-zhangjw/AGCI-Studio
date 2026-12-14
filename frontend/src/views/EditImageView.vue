@@ -413,11 +413,15 @@ function onSelect(p: { url: string; stamp: string; image: string; prompt: string
       fusionSrcUrls.value = []
     }
   }
-  // 历史选中即进入服务端引用模式：提交时用 src_stamp/src_image 作为原图源
-  if (p.stamp && p.image && mode.value === 'single') {
-    srcMode.value = true
-    srcStamp.value = p.stamp
-    srcImage.value = p.image
+  // 历史选中即进入服务端引用模式：提交时用 src_stamp/src_image 作为原图源。
+  // 底图必须与左侧预览一致：优先用原图 source；仅当历史无原图（文生图派生编辑）时回退结果图 image。
+  if (p.stamp && mode.value === 'single') {
+    const base = p.source || p.image
+    if (base) {
+      srcMode.value = true
+      srcStamp.value = p.stamp
+      srcImage.value = base
+    }
   }
   const pr = (p.params ?? {}) as Record<string, unknown>
   const t = typeof pr.prompt === 'string' && pr.prompt ? pr.prompt : p.prompt

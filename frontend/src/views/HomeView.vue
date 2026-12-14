@@ -713,8 +713,14 @@ onUnmounted(() => {
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(99, 102, 241, 0.35);
-  transition: transform 0.15s, filter 0.15s;
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 0.15s, filter 0.15s, opacity 0.15s, visibility 0.15s;
   flex-shrink: 0;
+}
+.card:hover .reuse-mini {
+  opacity: 1;
+  visibility: visible;
 }
 .reuse-mini:hover {
   transform: translateY(-1px);
@@ -730,14 +736,22 @@ onUnmounted(() => {
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.15s, background 0.15s;
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 0.15s, background 0.15s, opacity 0.15s, visibility 0.15s;
   flex-shrink: 0;
+}
+.card:hover .del-mini {
+  opacity: 1;
+  visibility: visible;
 }
 .del-mini:hover {
   transform: translateY(-1px);
   background: rgba(239, 68, 68, 0.12);
 }
 .del-confirm {
+  opacity: 1 !important;
+  visibility: visible !important;
   background: #ef4444 !important;
   border-color: #ef4444 !important;
   color: #fff !important;
@@ -838,19 +852,19 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px;
+  padding: 2.5vw;
 }
 .lightbox-inner {
   position: relative;
-  max-width: min(900px, 92vw);
-  max-height: 88vh;
+  max-width: 95vw;
+  max-height: 95vh;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .lightbox-img {
   max-width: 100%;
-  max-height: 74vh;
+  max-height: calc(95vh - 110px);
   object-fit: contain;
   border-radius: var(--radius-lg);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
