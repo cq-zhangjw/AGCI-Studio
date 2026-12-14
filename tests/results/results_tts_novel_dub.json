@@ -1,0 +1,11 @@
+{
+  "mode": "novel-dub",
+  "status_code": 501,
+  "status_ok": true,
+  "response": {
+    "detail": {
+      "code": "NOT_IMPLEMENTED",
+      "message": "小说配音待开发，敬请期待"
+    }
+  }
+}

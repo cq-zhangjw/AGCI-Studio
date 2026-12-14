@@ -1,0 +1,55 @@
+{
+  "steps": {
+    "backend_chain_ok": {
+      "task_id": "task_eda7247793b64948",
+      "status": "succeeded",
+      "elapsed_seconds": 9.92,
+      "output": "/api/outputs/20261212_180505/speech_001.wav",
+      "audio": {"sample_rate": 24000, "channels": 1, "duration_s": 4.24},
+      "instruct": "年轻女性，中高音域，温柔亲切，语速稍慢",
+      "conclusion": "后端→CLI→产物→历史全链路正常，功能本身可用"
+    },
+    "memory_residue_cleanup": {
+      "finding": "残留孤儿 qwen-tts 进程占用约 32.9 GB，可用内存一度仅 1.3 GB，是早期失败诱因之一",
+      "after_cleanup_avail_gb": 56.0,
+      "orphan_after_heat_tests": false
+    },
+    "crash_matrix": {
+      "succeeded": [
+        {"instruct": "年轻女性，中高音域，温柔亲切，语速稍慢", "elapsed_s": 10.2},
+        {"instruct": "可爱小孩儿，温柔亲切，语速稍慢", "elapsed_s": 13.4},
+        {"instruct": "年轻女性，搞怪语气，温柔亲切", "elapsed_s": null},
+        {"instruct": "年轻女性，活泼外向，语速稍慢", "elapsed_s": 10.1},
+        {"instruct": "年轻女性，活泼可爱，语速稍慢", "elapsed_s": 10.2},
+        {"instruct": "年轻女性，性格开朗，语速稍慢", "elapsed_s": 8.0}
+      ],
+      "crashed": [
+        {"instruct": "可爱小孩儿，搞怪语气，活泼开朗", "rc": 3221226505},
+        {"instruct": "可爱女性，搞怪语气，活泼开朗", "rc": 3221226505},
+        {"instruct": "年轻女性，搞怪语气，活泼开朗", "rc": 3221226505},
+        {"instruct": "年轻女性，活泼开朗，语速稍慢", "rc": 3221226505, "repro": "连续 4 次稳定复现"},
+        {"instruct": "年轻女性，开朗大方，语速稍慢", "rc": 3221226505}
+      ],
+      "crash_stage": "Compute worker started 后、首个样本之前；退出码 3221226505 = 0xC0000409"
+    },
+    "ruled_out": {
+      "threads": "QWENTTS_N_THREADS=4/8/16 均崩溃",
+      "memory": "清理孤儿、可用 56 GB 后仍崩溃",
+      "max_new": "--max-new 600 无法拦截（崩溃发生在帧生成之前）",
+      "prompt_text": "朗读文本含 ~ 不触发（bad_prompt+good_instruct 成功）"
+    },
+    "backend_hardening": {
+      "timeout_sec": 120,
+      "mechanism": "后台线程 drain 日志；主线程 proc.wait(timeout)，超时 kill+wait 强杀",
+      "process_recycle": "finally 统一 kill+wait，杜绝失控进程变孤儿常驻占内存",
+      "failure_record": "失败/取消任务保留在任务库并在历史画廊可见，含错误详情与日志路径"
+    },
+    "history_card_split": {
+      "fields": ["朗读文本 caption(prompt)", "音色描述 instruct"],
+      "component": "HistoryGallery.vue",
+      "note": "音频历史卡片分两行展示；instruct 缺失时隐藏描述行"
+    }
+  },
+  "conclusion": "功能本身正常；崩溃为 qwentts.cpp 原生层对部分情绪类描述搭配的稳定复现问题，后端无法修二进制，已用超时兜底+进程回收+失败留痕加固",
+  "all_passed": true
+}

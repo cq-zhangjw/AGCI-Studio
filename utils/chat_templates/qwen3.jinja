@@ -1,0 +1,30 @@
+{%- if system %}<|im_start|>system
+{{ system }}<|im_end|>
+{%- endif %}
+{%- for message in messages %}
+{%- if message.content is string %}
+<|im_start|>{{ message.role }}
+{{ message.content }}<|im_end|>
+{%- else %}
+<|im_start|>{{ message.role }}
+{%- for part in message.content %}
+{%- if part.type == 'text' %}
+{{ part.text }}
+{%- elif part.type == 'image_url' %}
+{{ part.image_url }}
+{%- endif %}
+{%- endfor %}
+<|im_end|>
+{%- endif %}
+{%- endfor %}
+{%- if add_generation_prompt %}
+<|im_start|>assistant
+{%- if enable_thinking is defined and enable_thinking is false %}
+<think>
+
+</think>
+
+{%- else %}
+<think>
+{%- endif %}
+{%- endif %}

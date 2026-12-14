@@ -1,0 +1,71 @@
+{
+  "steps": {
+    "health": {
+      "status": "ok",
+      "version": "0.1.0"
+    },
+    "source": {
+      "stamp": "20261212_140458",
+      "file": "speech_001.wav",
+      "instruct": "年轻女性，中高音域，温柔亲切，语速稍慢"
+    },
+    "save": {
+      "status_code": 200,
+      "voice": {
+        "id": "f55d276daddd",
+        "name": "测试·温柔女声",
+        "source_stamp": "20261212_140458",
+        "source_file": "speech_001.wav",
+        "instruct": "年轻女性，中高音域，温柔亲切，语速稍慢",
+        "lang": "chinese",
+        "file": "voice.wav",
+        "created_at": "2026-12-12T15:30:12",
+        "preview_url": "/api/voices/f55d276daddd/file"
+      }
+    },
+    "list": {
+      "count": 1,
+      "listed": true,
+      "preview_status": 200,
+      "preview_bytes": 203564,
+      "preview_ok": true
+    },
+    "speak": {
+      "task_id": "task_b109c7ac327540b3",
+      "status": "succeeded",
+      "elapsed_seconds": 7.78,
+      "voice_id_param": "f55d276daddd",
+      "ref_wav_param": "E:\\my_projects\\qwen-2.1\\db\\db_works_549e6255\\voices\\f55d276daddd\\voice.wav",
+      "outputs": [
+        {
+          "url": "/api/outputs/20261212_153013/speech_001.wav",
+          "stamp": "20261212_153013",
+          "file": "E:\\my_projects\\qwen-2.1\\outputs\\20261212_153013\\speech_001.wav",
+          "exists": true,
+          "ext": ".wav",
+          "is_audio": true,
+          "size_bytes": 215084
+        }
+      ],
+      "outputs_ok": true
+    },
+    "delete": {
+      "status_code": 200,
+      "removed": true
+    },
+    "rebuild": {
+      "voice": {
+        "id": "a60566911033",
+        "name": "测试·温柔女声",
+        "source_stamp": "20261212_140458",
+        "source_file": "speech_001.wav",
+        "instruct": "年轻女性，中高音域，温柔亲切，语速稍慢",
+        "lang": "chinese",
+        "file": "voice.wav",
+        "created_at": "2026-12-12T15:30:23",
+        "preview_url": "/api/voices/a60566911033/file"
+      }
+    }
+  },
+  "all_passed": true
+}

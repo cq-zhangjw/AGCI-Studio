@@ -1,0 +1,154 @@
+<script setup lang="ts">
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+
+const subTabs = [
+  { label: '文生视频', icon: '🎬', to: '/workspace/video/text-to-video', key: 'text-to-video' },
+  { label: '参考图生视频', icon: '🖼', to: '/workspace/video/image-to-video', key: 'image-to-video' },
+  { label: '动作迁移', icon: '🏃', to: '/workspace/video/motion', key: 'motion' },
+  { label: '视频超分', icon: '🔍', to: '/workspace/video/upscale', key: 'upscale' },
+]
+
+function activeKey(): string {
+  return route.path.split('/')[3] ?? 'text-to-video'
+}
+</script>
+
+<template>
+  <div class="workspace">
+    <!-- 工作台子 tab 条（与图像工作台同风格） -->
+    <div class="ws-tabs">
+      <RouterLink
+        v-for="t in subTabs"
+        :key="t.to"
+        :to="t.to"
+        class="ws-tab"
+        :class="{ active: activeKey() === t.key }"
+      >
+        <span class="ws-icon">{{ t.icon }}</span>
+        {{ t.label }}
+      </RouterLink>
+    </div>
+
+    <div class="ws-body">
+      <aside class="sidebar card">
+        <section>
+          <h3 class="sec-title">视频模型</h3>
+          <div class="model-row">
+            <div class="model-name mono">MiniMax-H3</div>
+            <span class="badge badge-ok">ncnn-vulkan</span>
+          </div>
+          <p class="side-hint">本地 Vulkan 推理，文生视频 / 参考图生视频已接入；动作迁移与超分待接入。</p>
+        </section>
+        <section>
+          <h3 class="sec-title">说明</h3>
+          <p class="side-hint">单 worker 串行排队；支持自定义分辨率（32 的倍数）、帧数、步数与种子。</p>
+        </section>
+      </aside>
+      <main class="ws-main">
+        <RouterView />
+      </main>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.ws-tabs {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  padding: 18px 16px 10px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.ws-tabs::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--primary), transparent 70%);
+  opacity: 0.4;
+}
+.ws-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 13px;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+}
+.ws-tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--glass-border);
+}
+.ws-tab.active {
+  color: #fff;
+  background: var(--gradient-brand);
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+}
+.ws-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+.ws-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 16px;
+  padding: 16px;
+}
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: flex-start;
+}
+.sec-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.model-name {
+  font-size: 13px;
+}
+.side-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+.ws-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+</style>

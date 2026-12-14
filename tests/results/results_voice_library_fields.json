@@ -1,0 +1,46 @@
+{
+  "steps": {
+    "frontend_build": {
+      "command": "npm run build",
+      "vue_tsc": "pass",
+      "bundled": true
+    },
+    "backend_compile": {
+      "files": ["schemas.py", "services/voice_library.py", "routers/voices.py"],
+      "py_compile": "pass"
+    },
+    "source_text_persisted": {
+      "field": "source_text",
+      "saved": "你好，这是一条用于校验朗读文本落库的合成语音。",
+      "listed_back": true,
+      "instruct_separate": "测试描述"
+    },
+    "independent_snapshot": {
+      "source_stamp": "20261212_154215",
+      "source_file": "speech_001.wav",
+      "source_bytes": 215084,
+      "snapshot_bytes": 215084,
+      "size_match": true,
+      "check": "保存时 copy2 后校验快照 >0 且与源等大，不等则清理目录并报错"
+    },
+    "isolation_test": {
+      "action": "移走源音频（模拟删除音色设计历史产物）后请求音色快照",
+      "snapshot_status": 200,
+      "content_type": "audio/wav",
+      "snapshot_bytes": 215084,
+      "snapshot_on_disk": true,
+      "source_restored": true,
+      "note": "作品库分流 images/videos/audios，voices 目录互不交叉；删除历史作品/任务记录不触及 voices 副本"
+    },
+    "library_layout": {
+      "columns": 3,
+      "responsive": ["2 列 @≤1100px", "1 列 @≤720px"],
+      "card_fields": ["音色名", "朗读文本 source_text", "音色描述 instruct", "添加时间", "语言", "播放/暂停+时长", "二次确认删除"]
+    },
+    "routes": {
+      "path": "/workspace/audio/voice-library",
+      "component": "AudioVoiceLibraryView.vue"
+    }
+  },
+  "all_passed": true
+}

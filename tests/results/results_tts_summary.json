@@ -1,0 +1,70 @@
+{
+  "generated_at": "2026-12-12",
+  "base_url": "http://127.0.0.1:8000",
+  "cases": [
+    {
+      "mode": "novel-dub",
+      "status_code": 501,
+      "ok": true,
+      "detail": "小说配音待开发，敬请期待"
+    },
+    {
+      "mode": "text-to-speech",
+      "task_id": "task_246408683ea742d0",
+      "status": "succeeded",
+      "elapsed_seconds": 9.41,
+      "prompt_matched": true,
+      "outputs": [
+        {
+          "url": "/api/outputs/20261212_135601/speech_001.wav",
+          "stamp": "20261212_135601",
+          "file": "E:\\my_projects\\qwen-2.1\\outputs\\20261212_135601\\speech_001.wav",
+          "exists": true,
+          "ext": ".wav",
+          "is_audio": true,
+          "size_bytes": 261164
+        }
+      ],
+      "error": null
+    },
+    {
+      "mode": "voice-clone",
+      "task_id": "task_1653fc4e1e574279",
+      "status": "succeeded",
+      "elapsed_seconds": 11.19,
+      "prompt_matched": true,
+      "outputs": [
+        {
+          "url": "/api/outputs/20261212_135640/speech_001.wav",
+          "stamp": "20261212_135640",
+          "file": "E:\\my_projects\\qwen-2.1\\outputs\\20261212_135640\\speech_001.wav",
+          "exists": true,
+          "ext": ".wav",
+          "is_audio": true,
+          "size_bytes": 215084
+        }
+      ],
+      "error": null
+    },
+    {
+      "mode": "voice-design",
+      "task_id": "task_75fcb9c63b6b4578",
+      "status": "succeeded",
+      "elapsed_seconds": 10.47,
+      "prompt_matched": true,
+      "outputs": [
+        {
+          "url": "/api/outputs/20261212_135618/speech_001.wav",
+          "stamp": "20261212_135618",
+          "file": "E:\\my_projects\\qwen-2.1\\outputs\\20261212_135618\\speech_001.wav",
+          "exists": true,
+          "ext": ".wav",
+          "is_audio": true,
+          "size_bytes": 203564
+        }
+      ],
+      "error": null
+    }
+  ],
+  "all_passed": true
+}

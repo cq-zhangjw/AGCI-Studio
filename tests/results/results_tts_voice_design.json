@@ -1,0 +1,40 @@
+{
+  "mode": "voice-design",
+  "task_id": "task_75fcb9c63b6b4578",
+  "status": "succeeded",
+  "submitted_prompt": "声音设计测试，今天天气不错，适合出门散步。",
+  "prompt_matched": true,
+  "created_at": "2026-12-12T13:56:17",
+  "finished_at": "2026-12-12T13:56:28",
+  "elapsed_seconds": 10.47,
+  "model_load_seconds": null,
+  "params": {
+    "prompt": "声音设计测试，今天天气不错，适合出门散步。",
+    "model": "qwen3-tts",
+    "category": "work",
+    "lang": "chinese",
+    "speaker": null,
+    "instruct": "年轻女性，中高音域，温柔亲切，语速稍慢",
+    "temp": 0.7,
+    "seed": 42,
+    "top_k": 50,
+    "top_p": 1.0,
+    "rep_pen": 1.05,
+    "output_file": "speech_001.wav",
+    "format": "wav16",
+    "sample_rate": 24000,
+    "output_size": "203564 B"
+  },
+  "outputs": [
+    {
+      "url": "/api/outputs/20261212_135618/speech_001.wav",
+      "stamp": "20261212_135618",
+      "file": "E:\\my_projects\\qwen-2.1\\outputs\\20261212_135618\\speech_001.wav",
+      "exists": true,
+      "ext": ".wav",
+      "is_audio": true,
+      "size_bytes": 203564
+    }
+  ],
+  "error": null
+}

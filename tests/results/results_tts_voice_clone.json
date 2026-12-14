@@ -1,0 +1,42 @@
+{
+  "mode": "voice-clone",
+  "task_id": "task_1653fc4e1e574279",
+  "status": "succeeded",
+  "submitted_prompt": "参考音色克隆测试，你好，很高兴认识你。",
+  "prompt_matched": true,
+  "created_at": "2026-12-12T13:56:40",
+  "finished_at": "2026-12-12T13:56:52",
+  "elapsed_seconds": 11.19,
+  "model_load_seconds": null,
+  "params": {
+    "prompt": "参考音色克隆测试，你好，很高兴认识你。",
+    "model": "qwen3-tts",
+    "category": "work",
+    "lang": "chinese",
+    "speaker": null,
+    "instruct": null,
+    "temp": 0.7,
+    "seed": 42,
+    "top_k": 50,
+    "top_p": 1.0,
+    "rep_pen": 1.05,
+    "_ref_wav_path": "E:\\my_projects\\qwen-2.1\\outputs\\_uploads\\task_1653fc4e1e574279\\ref_wav.wav",
+    "_ref_text_path": null,
+    "output_file": "speech_001.wav",
+    "format": "wav16",
+    "sample_rate": 24000,
+    "output_size": "215084 B"
+  },
+  "outputs": [
+    {
+      "url": "/api/outputs/20261212_135640/speech_001.wav",
+      "stamp": "20261212_135640",
+      "file": "E:\\my_projects\\qwen-2.1\\outputs\\20261212_135640\\speech_001.wav",
+      "exists": true,
+      "ext": ".wav",
+      "is_audio": true,
+      "size_bytes": 215084
+    }
+  ],
+  "error": null
+}

@@ -1,0 +1,57 @@
+{
+  "steps": {
+    "frontend_build": {
+      "command": "npm run build",
+      "vue_tsc": "pass",
+      "bundled": true,
+      "new_chunks": ["AudioVoiceLibraryView-C3IVlyOY.js", "HistoryGallery-Cua6EVib.js"]
+    },
+    "health": {
+      "status": "ok",
+      "version": "0.1.0"
+    },
+    "voice_library_list": {
+      "count": 1,
+      "fields": ["id", "name", "source_stamp", "source_file", "instruct", "lang", "created_at", "preview_url"],
+      "listed": true
+    },
+    "voice_library_preview": {
+      "voice_id": "a60566911033",
+      "status_code": 200,
+      "content_type": "audio/wav",
+      "bytes": 203564,
+      "preview_ok": true
+    },
+    "failed_task_preserved": {
+      "task_id": "task_b35cd2509c9c4c22",
+      "type": "voice-design",
+      "status": "failed",
+      "error": "TTSError: qwen-tts 退出码 3221226505，详见日志: task_b35cd2509c9c4c22.log",
+      "created_at": "2026-12-12T15:57:35",
+      "present_in_tasks": true,
+      "note": "作品库只收编成功产物；失败/取消记录现由任务库补齐进历史画廊，显示错误详情并可删除记录"
+    },
+    "tts_library_binding": {
+      "view": "AudioTextToSpeechView.vue",
+      "uses": ["api.listVoices()", "voice_id"],
+      "mode": "我的音色（library）"
+    },
+    "routes": {
+      "new_subtab": "音色库",
+      "path": "/workspace/audio/voice-library",
+      "component": "AudioVoiceLibraryView.vue"
+    },
+    "library_view_features": [
+      "音色名",
+      "添加时间",
+      "预设文本(instruct)",
+      "在线播放/暂停(同时只播一个)",
+      "时长显示",
+      "二次确认删除"
+    ],
+    "pending_note": {
+      "mic_sample_rate": "useMicRecorder.ts 常量 TARGET_SAMPLE_RATE=16000，而后端 tts_service sample_rate=24000、音色快照 voice.wav 实测 24000Hz mono 16-bit；偏差待后续实测兼容后统一，本轮未改录音链路"
+    }
+  },
+  "all_passed": true
+}

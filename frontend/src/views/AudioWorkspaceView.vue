@@ -1,0 +1,158 @@
+<script setup lang="ts">
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+
+const subTabs = [
+  { label: '文本朗读', icon: '🔊', to: '/workspace/audio/text-to-speech', key: 'text-to-speech' },
+  { label: '音色设计', icon: '🎨', to: '/workspace/audio/voice-design', key: 'voice-design' },
+  { label: '音色克隆', icon: '🎤', to: '/workspace/audio/voice-clone', key: 'voice-clone' },
+  { label: '音色库', icon: '🎙', to: '/workspace/audio/voice-library', key: 'voice-library' },
+  { label: '小说配音', icon: '📚', to: '/workspace/audio/novel-dub', key: 'novel-dub' },
+]
+
+function activeKey(): string {
+  return route.path.split('/')[3] ?? 'text-to-speech'
+}
+</script>
+
+<template>
+  <div class="workspace">
+    <div class="ws-tabs">
+      <RouterLink
+        v-for="t in subTabs"
+        :key="t.to"
+        :to="t.to"
+        class="ws-tab"
+        :class="{ active: activeKey() === t.key }"
+      >
+        <span class="ws-icon">{{ t.icon }}</span>
+        {{ t.label }}
+      </RouterLink>
+    </div>
+
+    <div class="ws-body">
+      <aside class="sidebar card">
+        <section>
+          <h3 class="sec-title">音频模型</h3>
+          <div class="model-row">
+            <div class="model-name mono">Qwen3-TTS 1.7B</div>
+            <span class="badge badge-ok">qwentts.cpp</span>
+          </div>
+          <p class="side-hint">
+            本地 CPU 推理；文本朗读 / 音色设计 / 音色克隆已接入，小说配音待开发。
+          </p>
+        </section>
+        <section>
+          <h3 class="sec-title">说明</h3>
+          <p class="side-hint">
+            单 worker 串行排队；支持语言、预设音色、音色描述、采样温度 / 种子 / Top-K / Top-P；单次合成 ≤200 字。
+          </p>
+        </section>
+      </aside>
+      <main class="ws-main">
+        <RouterView />
+      </main>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.ws-tabs {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  padding: 18px 16px 10px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.ws-tabs::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--primary), transparent 70%);
+  opacity: 0.4;
+}
+.ws-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 13px;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+}
+.ws-tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--glass-border);
+}
+.ws-tab.active {
+  color: #fff;
+  background: var(--gradient-brand);
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+}
+.ws-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+.ws-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 16px;
+  padding: 16px;
+}
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: flex-start;
+}
+.sec-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.model-name {
+  font-size: 13px;
+}
+.side-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+.ws-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+</style>

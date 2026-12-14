@@ -1,0 +1,182 @@
+# =====================================================================
+# 引擎与模型路径配置
+#
+# 结构：按 CLI 分组，每个 CLI 包含：
+#   exe         : CLI 可执行文件（绝对路径，或相对项目根的相对路径）
+#   model_dir   : 模型根目录（单一目录；下方各模型组件均相对它书写子路径）
+#   model_config: 该 CLI 支持的模型，逐模型独立配置（即便共用同一组件也各自书写）
+#
+# 路径规则：
+#   - exe / model_dir / 模型文件：绝对路径原样使用；相对路径相对项目根解析；
+#   - model_config 内的组件路径：相对本 CLI 的 model_dir 解析（从子目录开始写）；
+#   - 某项留空或删除时，代码回退到 utils/paths.py 内置默认值；
+#   - 修改本文件后无需改代码，重启后端即可生效。
+#
+# 路径分隔符建议使用正斜杠「/」；Windows 下反斜杠需写成双反斜杠「\\」。
+# =====================================================================
+
+# ---- 图像：stable-diffusion.cpp CLI（sd-cli.exe）----
+image:
+  sd-cli:
+    exe: sd_cpp/bin/sd-cli.exe
+    # 模型根目录（单一目录；各模型组件均相对此目录书写子路径）
+    model_dir: models/image
+    # 安全边界：参考图/生成目标长边超过该值时，先等比缩小到边界内再送入模型，
+    # 完成后超分缩回原尺寸（生成上限 4096×4096）。
+    ref_max_side: 1280
+    model_config:
+      # Qwen-Image-2.1 标准版
+      qwen-image-2.1:
+        label: Qwen-Image-2.1
+        diffusion: qwen-image2.1/qwen-image-2.1-UC-Q8_0.gguf
+        llm: qwen-image2.1/llm/Qwen3-VL-8B-Instruct-abliterated.Q6_K.gguf
+        llm_vision: qwen-image2.1/llm_vision/Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf
+        vae: qwen-image2.1/vae/qwen_image_2.1_vae_bf16.safetensors
+        steps: 20
+        cfg: 2.5
+        sampler: euler
+        flow_shift: 3
+        diffusion_fa: true   # 追加 --diffusion-fa（diffusion 层 flash attention）
+      # Qwen-Image-2.1 Turbo（蒸馏：8 步、CFG 1.0，负向提示不生效）
+      qwen-image-2.1-turbo:
+        label: Qwen-Image-2.1 Turbo
+        diffusion: qwen-image2.1/qwen-image-2.1-turbo-Q8_0.gguf
+        llm: qwen-image2.1/llm/Qwen3-VL-8B-Instruct-abliterated.Q6_K.gguf
+        llm_vision: qwen-image2.1/llm_vision/Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf
+        vae: qwen-image2.1/vae/qwen_image_2.1_vae_bf16.safetensors
+        steps: 8
+        cfg: 1.0
+        sampler: euler
+        flow_shift: 3
+        sigmas: "1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.704534,0.414568,0.0"
+      # FLUX.2 Klein 9B（蒸馏：4 步、CFG 1.0；无需视觉塔）
+      flux-2-klein-9b:
+        label: FLUX.2 Klein 9B
+        diffusion: flux-2/flux-2-klein-9b-Q8_0.gguf
+        llm: flux-2/llm/Qwen3-8B-Q4_K_M.gguf
+        llm_vision: ""
+        vae: flux-2/vae/flux2-vae.safetensors
+        steps: 4
+        cfg: 1.0
+        sampler: euler
+      # FLUX.3 Klein（16 步、CFG 1.0；参考图编辑需视觉塔 mmproj）
+      flux-3-klein:
+        label: FLUX.3 Klein
+        diffusion: flux-3/flux-3-image-klein-Q8_0.gguf
+        llm: flux-3/llm/Qwen3VL-4B-Instruct-Q8_0.gguf
+        llm_vision: flux-3/llm/mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf
+        vae: flux-3/vae/ae.safetensors
+        steps: 16
+        cfg: 1.0
+        sampler: euler
+      # MOSS-Image Base（文生图；独立 tokenizer）
+      moss-image-base:
+        label: MOSS-Image Base
+        diffusion: moss-image/MOSS-Image-Base-Q8_0.gguf
+        llm: moss-image/Qwen3.5-9B-Q8_0.gguf
+        vae: moss-image/vae/diffusion_pytorch_model.safetensors
+        tokenizer: moss-image/tokenizer/tokenizer.json
+        steps: 50
+        cfg: 3.0
+      # MOSS-Image SFT（文生图；独立 tokenizer）
+      moss-image-sft:
+        label: MOSS-Image SFT
+        diffusion: moss-image/MOSS-Image-SFT-Q8_0.gguf
+        llm: moss-image/Qwen3.5-9B-Q8_0.gguf
+        vae: moss-image/vae/diffusion_pytorch_model.safetensors
+        tokenizer: moss-image/tokenizer/tokenizer.json
+        steps: 50
+        cfg: 3.0
+      # Z-Image（文生图）
+      z-image:
+        label: Z-Image
+        diffusion: z-image/z-image-Q8_0.gguf
+        llm: z-image/llm/Qwen3-4B-Q8_0.gguf
+        vae: z-image/vae/ae.safetensors
+        steps: 25
+        cfg: 3.5
+      # Z-Image Turbo（蒸馏：8 步、CFG 1.0）
+      z-image-turbo:
+        label: Z-Image Turbo
+        diffusion: z-image/z-image-turbo-Q8_0.gguf
+        llm: z-image/llm/Qwen3-4B-Q8_0.gguf
+        vae: z-image/vae/ae.safetensors
+        steps: 8
+        cfg: 1.0
+      # ERNIE-Image（SFT 标准版：50 步、CFG 4.0；纯文生图，无视觉塔）
+      ernie-image:
+        label: ERNIE-Image
+        diffusion: ernie-image/ernie-image-Q8_0.gguf
+        llm: ernie-image/llm/ministral-3-3b.safetensors
+        llm_vision: ""
+        vae: flux-2/vae/flux2-vae.safetensors
+        steps: 50
+        cfg: 4.0
+        sampler: euler
+      # ERNIE-Image Turbo（DMD+RL 蒸馏：8 步、CFG 1.0，负向提示不生效；复用标准版编码器与 FLUX.2 VAE）
+      ernie-image-turbo:
+        label: ERNIE-Image Turbo
+        diffusion: ernie-image-turbo/ernie-image-turbo-Q8_0.gguf
+        llm: ernie-image/llm/ministral-3-3b.safetensors
+        llm_vision: ""
+        vae: flux-2/vae/flux2-vae.safetensors
+        steps: 8
+        cfg: 1.0
+        sampler: euler
+
+# ---- 视频：H3 ncnn-vulkan CLI ----
+video:
+  h3:
+    exe: E:/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan.exe
+    # 模型根目录（单一目录）
+    model_dir: E:/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan-20261201-windows/models/h3
+    model_config:
+      # 当前内置 H3 模型；model_dir 相对上方 model_dir 解析（. 表示模型根目录本身）
+      h3-minimax:
+        model_dir: .
+
+# ---- 音频：Qwen3-TTS qwentts.cpp CLI ----
+audio:
+  tts:
+    exe: D:/Program Files/qwentts-cpp-win64/qwen-tts.exe
+    # 子进程工作目录（依赖同目录 dll 时需要，CLI 专属，不属模型配置）
+    root: D:/Program Files/qwentts-cpp-win64
+    model_dir: E:/my_projects/local-acp-agent/models/qwen3-tts
+    model_config:
+      preset:
+        model: qwen-talker-1.7b-customvoice-Q8_0.gguf
+        codec: qwen-tokenizer-12hz-Q8_0.gguf
+      design:
+        model: qwen-talker-1.7b-voicedesign-Q8_0.gguf
+        codec: qwen-tokenizer-12hz-Q8_0.gguf
+      clone:
+        model: qwen-talker-1.7b-base-Q8_0.gguf
+        codec: qwen-tokenizer-12hz-Q8_0.gguf
+
+# ---- 图像超分：Real-ESRGAN ncnn-vulkan CLI ----
+upscale:
+  realesrgan:
+    exe: models/realesrgan/realesrgan-ncnn-vulkan.exe
+    # 模型根目录（引擎 exe 与 ncnn 模型 .param/.bin 同目录）
+    model_dir: models/realesrgan
+    model_config:
+      realesrgan-x4plus:
+        # ncnn 模型基名（model_dir 下 realesrgan-x4plus.param / .bin）
+        model: realesrgan-x4plus
+
+# ---- 共通 LLM：ninfer CLI（提示词优化 / 随机提示词 / 中译英）----
+llm:
+  ninfer:
+    dir: E:/ninfer-ampere-ternary
+    exe: engine/ninfer.exe
+    model: Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer
+
+# ---- 任务调度：重试与队列分组 ----
+task:
+  # 失败重试次数（0 = 失败后不重试；此处为“额外重试”次数，不含首次执行）
+  # 仅作用于文生图与音频类任务；视频/编辑/放大不重试。
+  retry:
+    image: 1        # 文生图 text-to-image 失败后最大重试次数
+    audio: 1        # 音频 text-to-speech / voice-design / voice-clone 最大重试次数
+  # 单一执行队列：所有任务进入同一 FIFO 队列，单 worker 按提交先后串行执行，全局不并发
+
