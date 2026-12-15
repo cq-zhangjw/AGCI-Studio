@@ -8,6 +8,8 @@ const props = defineProps<{
   modelId: string // 该选择器作用于哪个后端模型（用于高亮加载状态）
   /** 可选：限定可选模型（按需过滤，如编辑页只列支持编辑的模型）；缺省显示全部 */
   options?: { value: string; name: string }[]
+  /** 提供后在列表首项插入“全部”选项，值固定为 all（用于过滤场景） */
+  allLabel?: string
 }>()
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
@@ -22,9 +24,12 @@ const DEFAULT_OPTIONS = [
 
 // 优先后端 /api/models 下发的模型列表；显式 options（如编辑页限定）优先；再退内置兜底
 const OPTIONS = computed(() => {
-  if (props.options) return props.options
-  if (store.models?.length) return store.models.map((m) => ({ value: m.id, name: m.name }))
-  return DEFAULT_OPTIONS
+  let list: { value: string; name: string }[]
+  if (props.options) list = props.options
+  else if (store.models?.length) list = store.models.map((m) => ({ value: m.id, name: m.name }))
+  else list = DEFAULT_OPTIONS
+  if (props.allLabel) return [{ value: 'all', name: props.allLabel }, ...list]
+  return list
 })
 
 const open = ref(false)

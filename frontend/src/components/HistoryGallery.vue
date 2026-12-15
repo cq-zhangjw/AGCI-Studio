@@ -6,6 +6,7 @@ import { useTaskStore } from '@/stores/task'
 import { useModelStore } from '@/stores/model'
 import { isAudioFile, isVideoFile, type OutputRun, type TaskDetail } from '@/types'
 import LogModal from '@/components/LogModal.vue'
+import ModelSelector from '@/components/ModelSelector.vue'
 
 const emit = defineEmits<{
   (e: 'select', payload: { url: string; stamp: string; path: string; image: string; prompt: string; pinned: boolean; source?: string; sources?: string[]; category?: string; params?: Record<string, unknown> | null }): void
@@ -171,13 +172,20 @@ watch([modelFilter, keyword], () => {
   visibleCount.value = PAGE_SIZE
 })
 
-// 懒加载哨兵：进入视口即追加一批
+// 懒加载哨兵：进入容器视口即追加一批
+const listRef = ref<HTMLElement | null>(null)
 const sentinelRef = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
 function loadMore() {
   if (visibleCount.value < filteredRuns.value.length) {
     visibleCount.value += PAGE_SIZE
   }
+}
+function onListScroll() {
+  const el = listRef.value
+  if (!el) return
+  // 距底部 300px 内即追加一批（哨兵观察的滚动兜底）
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 300) loadMore()
 }
 function bindObserver() {
   if (!observer || !sentinelRef.value) return
@@ -191,7 +199,7 @@ onMounted(() => {
     (entries) => {
       if (entries.some((e) => e.isIntersecting)) loadMore()
     },
-    { rootMargin: '300px 0px' },
+    { root: listRef.value, rootMargin: '300px 0px' },
   )
   nextTick(bindObserver)
 })
@@ -432,13 +440,17 @@ function instructText(run: OutputRun): string {
     <div class="hg-head">
       <div class="hg-head-row">
         <span class="hg-title">{{ title }}</span>
+        <span class="hg-count" :title="`共 ${baseRuns.length} 条，当前显示 ${filteredRuns.length} 条`">{{ filteredRuns.length }}</span>
         <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">刷新</button>
       </div>
       <div class="hg-filters">
-        <select v-model="modelFilter" class="hg-select" :disabled="loading">
-          <option value="all">全部模型</option>
-          <option v-for="m in modelStore.models" :key="m.id" :value="m.id">{{ m.name }}</option>
-        </select>
+        <ModelSelector
+          all-label="全部模型"
+          :model-value="modelFilter"
+          model-id=""
+          class="hg-model-select"
+          @update:model-value="modelFilter = $event"
+        />
         <input
           v-model="keyword"
           class="hg-keyword"
@@ -450,7 +462,7 @@ function instructText(run: OutputRun): string {
 
     <div v-if="!filteredRuns.length" class="hg-empty">暂无历史产物</div>
 
-    <div v-else class="hg-list">
+    <div v-else ref="listRef" class="hg-list" @scroll="onListScroll">
       <div v-for="run in visibleRuns" :key="run.stamp" class="hg-run">
         <!-- 进行中 / 失败 / 取消任务占位卡片（可选中：高亮 + 回填任务参数） -->
         <div
@@ -732,7 +744,10 @@ function instructText(run: OutputRun): string {
   align-items: center;
   gap: 8px;
 }
-.hg-select,
+.hg-model-select {
+  flex: none;
+  width: 150px;
+}
 .hg-keyword {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border);
@@ -740,13 +755,16 @@ function instructText(run: OutputRun): string {
   color: var(--text);
   font-size: 12px;
   padding: 4px 8px;
-}
-.hg-select {
-  flex: none;
-}
-.hg-keyword {
   flex: 1;
   min-width: 0;
+}
+.hg-count {
+  font-size: 12px;
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 1px 8px;
+  margin-left: 8px;
 }
 .hg-sentinel {
   height: 1px;
