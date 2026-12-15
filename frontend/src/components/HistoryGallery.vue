@@ -439,8 +439,10 @@ function instructText(run: OutputRun): string {
   <div class="history-gallery">
     <div class="hg-head">
       <div class="hg-head-row">
-        <span class="hg-title">{{ title }}</span>
-        <span class="hg-count" :title="`共 ${baseRuns.length} 条，当前显示 ${filteredRuns.length} 条`">{{ filteredRuns.length }}</span>
+        <div class="hg-head-left">
+          <span class="hg-title">{{ title }}</span>
+          <span class="hg-count" :title="`共 ${baseRuns.length} 条，当前显示 ${filteredRuns.length} 条`">{{ filteredRuns.length }}</span>
+        </div>
         <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">刷新</button>
       </div>
       <div class="hg-filters">
@@ -735,6 +737,11 @@ function instructText(run: OutputRun): string {
   align-items: center;
   justify-content: space-between;
 }
+.hg-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .hg-title {
   font-size: 14px;
   font-weight: 600;
@@ -764,7 +771,6 @@ function instructText(run: OutputRun): string {
   background: rgba(255, 255, 255, 0.06);
   border-radius: 10px;
   padding: 1px 8px;
-  margin-left: 8px;
 }
 .hg-sentinel {
   height: 1px;
