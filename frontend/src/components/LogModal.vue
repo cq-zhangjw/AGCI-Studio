@@ -3,7 +3,10 @@
 // 可直接传入已加载的 task（占位卡片），也可只传 taskId 由弹窗按 ID 拉取。
 import { nextTick, ref, watch } from 'vue'
 import { api } from '@/api/client'
+import { useI18n } from '@/i18n'
 import type { TaskDetail } from '@/types'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   modelValue: boolean
@@ -41,7 +44,7 @@ async function loadLogs() {
   }
   const id = props.taskId || props.task?.id
   if (!id) {
-    loadError.value = '该记录未关联任务，无法查看运行日志。'
+    loadError.value = t('log.noTask')
     return
   }
   loading.value = true
@@ -49,7 +52,7 @@ async function loadLogs() {
     const detail = await api.task(id)
     logs.value = detail.logs ?? []
   } catch (e) {
-    loadError.value = (e as Error).message || '日志加载失败'
+    loadError.value = (e as Error).message || t('log.loadFailed')
   } finally {
     loading.value = false
     await scrollToBottom()
@@ -88,23 +91,23 @@ watch(
   <div v-if="modelValue" class="log-mask" @click.self="close">
     <div class="log-modal card">
       <div class="log-head">
-        <h3>运行日志</h3>
+        <h3>{{ t('log.title') }}</h3>
         <div class="log-head-actions">
           <button
             class="btn btn-secondary btn-sm"
             :disabled="!logs.length"
             @click="copyAll"
           >
-            {{ copied ? '已复制' : '复制全部' }}
+            {{ copied ? t('log.copied') : t('log.copyAll') }}
           </button>
-          <button class="close" title="关闭" @click="close">×</button>
+          <button class="close" :title="t('opt.close')" @click="close">×</button>
         </div>
       </div>
 
       <div ref="bodyRef" class="log-body">
-        <div v-if="loading" class="log-empty">日志加载中…</div>
+        <div v-if="loading" class="log-empty">{{ t('log.loading') }}</div>
         <div v-else-if="loadError" class="log-empty log-error">{{ loadError }}</div>
-        <div v-else-if="!logs.length" class="log-empty">暂无运行日志。</div>
+        <div v-else-if="!logs.length" class="log-empty">{{ t('log.empty') }}</div>
         <div v-else class="log-lines">
           <div
             v-for="(line, i) in logs"

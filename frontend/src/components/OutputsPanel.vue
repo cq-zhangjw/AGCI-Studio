@@ -2,6 +2,9 @@
 import { ref, onMounted } from 'vue'
 import { api, assetUrl } from '@/api/client'
 import type { OutputRun } from '@/types'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const runs = ref<OutputRun[]>([])
 const loading = ref(false)
@@ -22,15 +25,15 @@ onMounted(load)
 <template>
   <section class="outputs card">
     <div class="head">
-      <h3>历史输出</h3>
-      <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">刷新</button>
+      <h3>{{ t('output.title') }}</h3>
+      <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">{{ t('output.refresh') }}</button>
     </div>
-    <div v-if="!runs.length" class="empty">暂无历史产物</div>
+    <div v-if="!runs.length" class="empty">{{ t('output.empty') }}</div>
     <div v-else class="run-list">
       <div v-for="run in runs" :key="run.stamp" class="run">
         <div class="run-head">
           <span class="stamp mono">{{ run.stamp }}</span>
-          <span class="count">{{ run.images.length }} 张</span>
+          <span class="count">{{ t('output.count', { n: run.images.length }) }}</span>
         </div>
         <div class="run-imgs">
           <a

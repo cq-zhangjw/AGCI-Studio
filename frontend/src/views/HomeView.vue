@@ -7,10 +7,12 @@ import { useModelStore } from '@/stores/model'
 import type { GalleryItem, TaskDetail } from '@/types'
 import { isAudioFile, isVideoFile } from '@/types'
 import { cachedCategories, labelOf, loadCategories } from '@/utils/categories'
+import { useI18n, translate } from '@/i18n'
 
 const router = useRouter()
 const reuse = useReuseStore()
 const modelStore = useModelStore()
+const { t } = useI18n()
 
 const items = ref<GalleryItem[]>([])
 const loading = ref(false)
@@ -22,13 +24,13 @@ const gallerySentinel = ref<HTMLElement | null>(null)
 
 // 分类筛选：全部 + 后端 /api/categories 下发的分类（单一事实源 config/categories.json）
 const FILTERS = computed(() => [
-  { id: 'all', label: '全部作品' },
-  ...cachedCategories().map((c) => ({ id: c.key, label: c.label })),
+  { id: 'all', label: t('home.all') },
+  ...cachedCategories().map((c) => ({ id: c.key, label: labelOf(c.key) })),
 ])
 
 // 模型筛选：全部 + 后端 /api/models 下发的模型
 const MODEL_FILTERS = computed(() => [
-  { id: 'all', label: '全部模型' },
+  { id: 'all', label: t('home.allModels') },
   ...modelStore.models.map((m) => ({ id: m.id, label: m.name })),
 ])
 
@@ -191,16 +193,11 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === 'ArrowRight') stepLightbox(1)
 }
 
-function typeLabel(t?: string | null): string {
-  const map: Record<string, string> = {
-    'text-to-image': '文生图',
-    edit: '编辑',
-    outpaint: '扩图',
-    upscale: '放大',
-    'upscale-folder': '批量放大',
-    unknown: '',
-  }
-  return t ? (map[t] ?? t) : ''
+function typeLabel(type?: string | null): string {
+  if (!type) return ''
+  const key = `type.${type}`
+  const hit = translate(key)
+  return hit === key ? type : hit
 }
 
 function scrollToGallery() {
@@ -220,7 +217,7 @@ function dimLabel(p?: Record<string, any> | null): string {
 function stepsLabel(p?: Record<string, any> | null): string {
   if (!p) return ''
   const s = p.num_inference_steps ?? p.steps
-  return s ? `${s}步` : ''
+  return s ? `${s}${t('home.stepsUnit')}` : ''
 }
 
 function doReuse(it: GalleryItem) {
@@ -316,25 +313,25 @@ onUnmounted(() => {
       <div class="hero-glow glow-a" aria-hidden="true" />
       <div class="hero-glow glow-b" aria-hidden="true" />
       <div class="hero-inner">
-        <h1 class="hero-title">探索无限创意灵感</h1>
-        <p class="hero-sub">每一次生成，都是一次灵感与算力的碰撞。</p>
+        <h1 class="hero-title">{{ t('home.heroTitle') }}</h1>
+        <p class="hero-sub">{{ t('home.heroSub') }}</p>
         <div class="hero-stats">
           <div class="stat-chip glass">
             <span class="stat-num mono">{{ stats.total }}</span>
-            <span class="stat-label">作品</span>
+            <span class="stat-label">{{ t('home.statWorks') }}</span>
           </div>
           <div class="stat-chip glass">
             <span class="stat-num mono">{{ stats.models }}</span>
-            <span class="stat-label">模型</span>
+            <span class="stat-label">{{ t('home.statModels') }}</span>
           </div>
           <div class="stat-chip glass">
             <span class="stat-num mono gpu-name">{{ stats.gpuName || '--' }}</span>
-            <span class="stat-label">GPU</span>
+            <span class="stat-label">{{ t('home.statGpu') }}</span>
           </div>
         </div>
         <div class="hero-actions">
-          <button class="cta-btn" @click="router.push('/workspace/text-to-image')">进入工作台 →</button>
-          <button class="ghost-btn" @click="scrollToGallery">浏览全部作品</button>
+          <button class="cta-btn" @click="router.push('/workspace/text-to-image')">{{ t('home.enterWs') }}</button>
+          <button class="ghost-btn" @click="scrollToGallery">{{ t('home.browseAll') }}</button>
         </div>
       </div>
     </section>
@@ -350,7 +347,7 @@ onUnmounted(() => {
       >
         {{ f.label }}
       </button>
-      <button class="chip chip-refresh" :disabled="loading" @click="load">刷新</button>
+      <button class="chip chip-refresh" :disabled="loading" @click="load">{{ t('home.refresh') }}</button>
     </div>
 
     <!-- 模型筛选条 -->
@@ -364,7 +361,7 @@ onUnmounted(() => {
       >
         {{ m.label }}
       </button>
-      <span class="count-hint mono">{{ filtered.length }} 件作品</span>
+      <span class="count-hint mono">{{ t('home.countHint', { count: filtered.length }) }}</span>
     </div>
 
     <!-- 瀑布流画廊 -->
@@ -375,8 +372,8 @@ onUnmounted(() => {
     </section>
 
     <section v-else-if="!filtered.length" class="empty">
-      <p>暂无作品，去工作台生成第一张吧</p>
-      <button class="cta-btn" @click="router.push('/workspace/text-to-image')">开始创作</button>
+      <p>{{ t('home.empty') }}</p>
+      <button class="cta-btn" @click="router.push('/workspace/text-to-image')">{{ t('home.start') }}</button>
     </section>
 
         <section v-else class="masonry" id="gallery" :style="{ '--cols': colCount }">
@@ -397,19 +394,19 @@ onUnmounted(() => {
             <button
               v-if="it.stamp"
               class="reuse-mini"
-              title="一键复制参数去生成同款"
+              :title="t('home.reuseTitle')"
               @click.stop="doReuse(it)"
             >
-              ✨ 做同款
+              {{ t('home.reuse') }}
             </button>
             <button
               v-if="it.stamp"
               class="del-mini"
               :class="{ 'del-confirm': delConfirm[`${it.stamp}:${imgNameOf(it)}`] }"
-              :title="delConfirm[`${it.stamp}:${imgNameOf(it)}`] ? '再次点击确认删除' : '从主页删除该图片'"
+              :title="delConfirm[`${it.stamp}:${imgNameOf(it)}`] ? t('home.delConfirmTitle') : t('home.delTitle')"
               @click.stop="doDelete(it)"
             >
-              {{ delConfirm[`${it.stamp}:${imgNameOf(it)}`] ? '确认删除' : '删除' }}
+              {{ delConfirm[`${it.stamp}:${imgNameOf(it)}`] ? t('home.confirmDelete') : t('home.delete') }}
             </button>
           </div>
         </div>

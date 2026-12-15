@@ -2,6 +2,9 @@
 import { ref } from 'vue'
 import { assetUrl } from '@/api/client'
 import { downloadImage } from '@/utils/download'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   before: string
@@ -72,9 +75,9 @@ function onUp() {
     <div v-if="after" class="ba-divider" :style="{ left: pos + '%' }">
       <span class="ba-handle">⟨⟩</span>
     </div>
-    <span class="ba-label ba-left">{{ labels?.left ?? '原图' }}{{ beforeSize ? ` ${beforeSize}` : '' }}</span>
-    <span v-if="after" class="ba-label ba-right">{{ labels?.right ?? '放大' }}{{ afterSize ? ` ${afterSize}` : '' }}</span>
-    <button v-if="after" class="ba-download" title="下载放大图" @pointerdown.stop @click.stop="onDownload">⬇</button>
+    <span class="ba-label ba-left">{{ labels?.left ?? t('gal.original') }}{{ beforeSize ? ` ${beforeSize}` : '' }}</span>
+    <span v-if="after" class="ba-label ba-right">{{ labels?.right ?? t('ba.rightUpscale') }}{{ afterSize ? ` ${afterSize}` : '' }}</span>
+    <button v-if="after" class="ba-download" :title="t('ba.download')" @pointerdown.stop @click.stop="onDownload">⬇</button>
   </div>
 </template>
 

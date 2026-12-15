@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
+import { useI18n } from '@/i18n'
 
 const route = useRoute()
+const { t } = useI18n()
 
 const subTabs = [
-  { label: '文本朗读', icon: '🔊', to: '/workspace/audio/text-to-speech', key: 'text-to-speech' },
-  { label: '音色设计', icon: '🎨', to: '/workspace/audio/voice-design', key: 'voice-design' },
-  { label: '音色克隆', icon: '🎤', to: '/workspace/audio/voice-clone', key: 'voice-clone' },
-  { label: '音色库', icon: '🎙', to: '/workspace/audio/voice-library', key: 'voice-library' },
-  { label: '小说配音', icon: '📚', to: '/workspace/audio/novel-dub', key: 'novel-dub' },
+  { labelKey: 'ws.audio.tts', icon: '🔊', to: '/workspace/audio/text-to-speech', key: 'text-to-speech' },
+  { labelKey: 'ws.audio.design', icon: '🎨', to: '/workspace/audio/voice-design', key: 'voice-design' },
+  { labelKey: 'ws.audio.clone', icon: '🎤', to: '/workspace/audio/voice-clone', key: 'voice-clone' },
+  { labelKey: 'ws.audio.library', icon: '🎙', to: '/workspace/audio/voice-library', key: 'voice-library' },
+  { labelKey: 'ws.audio.novel', icon: '📚', to: '/workspace/audio/novel-dub', key: 'novel-dub' },
 ]
 
 function activeKey(): string {
@@ -20,14 +22,14 @@ function activeKey(): string {
   <div class="workspace">
     <div class="ws-tabs">
       <RouterLink
-        v-for="t in subTabs"
-        :key="t.to"
-        :to="t.to"
+        v-for="tab in subTabs"
+        :key="tab.to"
+        :to="tab.to"
         class="ws-tab"
-        :class="{ active: activeKey() === t.key }"
+        :class="{ active: activeKey() === tab.key }"
       >
-        <span class="ws-icon">{{ t.icon }}</span>
-        {{ t.label }}
+        <span class="ws-icon">{{ tab.icon }}</span>
+        {{ t(tab.labelKey) }}
       </RouterLink>
     </div>
 

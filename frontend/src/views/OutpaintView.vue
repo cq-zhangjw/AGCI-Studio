@@ -9,6 +9,9 @@ import ImageGallery from '@/components/ImageGallery.vue'
 import FileDropUpload from '@/components/FileDropUpload.vue'
 import FieldGroup from '@/components/FieldGroup.vue'
 import Badge from '@/components/Badge.vue'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const store = useTaskStore()
 
@@ -54,7 +57,7 @@ function onImage(f: File) {
 
 async function submit() {
   if (!imageFile.value) {
-    error.value = '请先上传原图'
+    error.value = t('edit.requireOriginal')
     return
   }
   error.value = ''
@@ -83,60 +86,60 @@ async function submit() {
   <div class="workspace">
     <section class="panel card">
       <h2 class="panel-title">
-        图像扩图
-        <Badge type="brand" :dot="false">无缝扩展</Badge>
+        {{ t('outpaint.title') }}
+        <Badge type="brand" :dot="false">{{ t('outpaint.badge') }}</Badge>
       </h2>
 
-      <FieldGroup title="素材">
-        <label>原图（必传）</label>
+      <FieldGroup :title="t('edit.srcSingle')">
+        <label>{{ t('upscale.src') }}</label>
         <FileDropUpload @file="onImage" />
       </FieldGroup>
 
-      <FieldGroup title="扩展设置">
-        <label>目标比例</label>
+      <FieldGroup :title="t('outpaint.settings')">
+        <label>{{ t('outpaint.ratio') }}</label>
         <RatioSelector v-model="targetRatio" :options="RATIOS" />
 
-        <label>扩展方向</label>
+        <label>{{ t('outpaint.direction') }}</label>
         <DirectionChips v-model="direction" :options="DIRECTIONS" />
 
-        <label>留白填充</label>
+        <label>{{ t('outpaint.fill') }}</label>
         <RatioSelector v-model="fill" :options="FILLS" />
 
-        <label>扩图描述（留空自动拼接）</label>
-        <textarea v-model="prompt" rows="2" placeholder="扩展区域内容，如：沙漠、雪原、城市…"></textarea>
+        <label>{{ t('outpaint.promptLabel') }}</label>
+        <textarea v-model="prompt" rows="2" :placeholder="t('outpaint.promptPlaceholder')"></textarea>
 
         <div class="fields-grid">
-          <ParamNumberField v-model="steps" :min="10" :max="40" label="采样步数" />
-          <ParamNumberField v-model="seed" :min="0" :max="999999999" label="种子（0=随机）" />
+          <ParamNumberField v-model="steps" :min="10" :max="40" :label="t('edit.steps')" />
+          <ParamNumberField v-model="seed" :min="0" :max="999999999" :label="t('edit.seed')" />
         </div>
       </FieldGroup>
 
       <div class="execute">
         <div v-if="error" class="error">{{ error }}</div>
         <button class="btn generate" :disabled="busy || store.activeCount > 0" @click="submit">
-          {{ busy ? '提交中…' : '开始扩图' }}
+          {{ busy ? t('edit.submitting') : t('outpaint.start') }}
         </button>
-        <div v-if="store.activeCount > 0" class="queue-hint">有任务执行中，新任务将排队</div>
+        <div v-if="store.activeCount > 0" class="queue-hint">{{ t('edit.queueHint') }}</div>
       </div>
     </section>
 
     <section class="panel card result-panel">
       <h2 class="panel-title">
-        结果
-        <Badge v-if="latestTask && latestTask.status === 'succeeded'" type="ok">成功</Badge>
-        <Badge v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')" type="warn">进行中</Badge>
-        <Badge v-else type="idle">空闲</Badge>
+        {{ t('edit.result') }}
+        <Badge v-if="latestTask && latestTask.status === 'succeeded'" type="ok">{{ t('edit.success') }}</Badge>
+        <Badge v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')" type="warn">{{ t('edit.running') }}</Badge>
+        <Badge v-else type="idle">{{ t('edit.idle') }}</Badge>
       </h2>
       <div v-if="latestTask && latestTask.status !== 'succeeded'" class="empty">
-        {{ latestTask.status === 'queued' ? '排队中，请稍候…' : '处理中，完成后自动回传展示…' }}
+        {{ latestTask.status === 'queued' ? t('edit.queuedWait') : t('edit.processing') }}
       </div>
       <ImageGallery
         v-if="store.lastResult && store.lastResult.outputs.length"
         :images="store.lastResult.outputs"
         :compare-with="originalUrl"
-        :compare-labels="{ left: '原图', right: '扩图结果' }"
+        :compare-labels="{ left: t('gal.original'), right: t('outpaint.resultRight') }"
       />
-      <div v-else class="empty">上传原图，选择目标比例与方向，扩图结果将展示在这里</div>
+      <div v-else class="empty">{{ t('outpaint.empty') }}</div>
     </section>
   </div>
 </template>

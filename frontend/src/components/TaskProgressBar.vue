@@ -1,39 +1,46 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { TaskDetail } from '@/types'
+import { useI18n } from '@/i18n'
 
 const props = defineProps<{ task: TaskDetail }>()
+const { t } = useI18n()
 
 const percent = computed(() => props.task.progress.percent ?? 0)
 
 const statusMeta = computed(() => {
   switch (props.task.status) {
     case 'succeeded':
-      return { cls: 'badge-ok', label: '完成' }
+      return { cls: 'badge-ok', label: t('status.done') }
     case 'failed':
-      return { cls: 'badge-danger', label: '失败' }
+      return { cls: 'badge-danger', label: t('status.failed') }
     case 'cancelled':
-      return { cls: 'badge-idle', label: '已取消' }
+      return { cls: 'badge-idle', label: t('status.cancelled') }
     case 'running':
-      return { cls: 'badge-warn', label: '运行中' }
+      return { cls: 'badge-warn', label: t('status.running') }
     default:
-      return { cls: 'badge-idle', label: '排队中' }
+      return { cls: 'badge-idle', label: t('status.queued') }
   }
 })
 
 const typeLabel: Record<string, string> = {
-  'text-to-image': '文生图',
-  edit: '图像编辑',
-  outpaint: '图像扩图',
-  upscale: '图像放大',
-  'upscale-folder': '批量放大',
+  'text-to-image': 'type.text-to-image',
+  edit: 'type.edit',
+  outpaint: 'type.outpaint',
+  upscale: 'type.upscale',
+  'upscale-folder': 'type.upscale-folder',
+}
+
+function typeOf(type: string): string {
+  const key = typeLabel[type]
+  return key ? t(key) : type
 }
 </script>
 
 <template>
   <div class="task-card card">
     <div class="task-head">
-      <span class="task-type">{{ typeLabel[task.type] ?? task.type }}</span>
+      <span class="task-type">{{ typeOf(task.type) }}</span>
       <span class="badge" :class="statusMeta.cls">{{ statusMeta.label }}</span>
     </div>
     <div class="task-id mono">{{ task.id }}</div>
@@ -53,7 +60,7 @@ const typeLabel: Record<string, string> = {
         :href="o"
         target="_blank"
         class="out-link"
-      >结果 {{ i + 1 }}</a>
+      >{{ t('progress.result', { n: i + 1 }) }}</a>
     </div>
   </div>
 </template>

@@ -2,6 +2,9 @@
 // 热门标签灵感弹窗：分类标签点选 → qwen 组合生成提示词 → 预览可编辑 → 回填
 import { ref } from 'vue'
 import { api } from '@/api/client'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   modelValue: boolean
@@ -50,7 +53,7 @@ function clearAll() {
 
 async function generate() {
   if (!selected.value.length) {
-    genError.value = '请先选择至少一个标签'
+    genError.value = t('tag.selectRequired')
     return
   }
   generating.value = true
@@ -86,8 +89,8 @@ function close() {
   <div v-if="modelValue" class="tag-mask" @click.self="close">
     <div class="tag-modal card">
       <div class="tag-head">
-        <h3>热门标签灵感</h3>
-        <button class="close" title="关闭" @click="close">×</button>
+        <h3>{{ t('tag.title') }}</h3>
+        <button class="close" :title="t('opt.close')" @click="close">×</button>
       </div>
 
       <div class="tag-body">
@@ -97,13 +100,13 @@ function close() {
             <div class="cat-label">{{ cat.label }}</div>
             <div class="cat-tags">
               <button
-                v-for="t in cat.tags"
-                :key="t"
+                v-for="tag in cat.tags"
+                :key="tag"
                 class="tag-chip"
-                :class="{ on: selected.includes(t) }"
-                @click="toggle(t)"
+                :class="{ on: selected.includes(tag) }"
+                @click="toggle(tag)"
               >
-                {{ t }}
+                {{ tag }}
               </button>
             </div>
           </div>
@@ -113,24 +116,24 @@ function close() {
         <div class="tag-preview">
           <div class="pv-block">
             <div class="pv-head">
-              <label>已选标签（{{ selected.length }}）</label>
-              <button v-if="selected.length" class="mini-btn" @click="clearAll">清空</button>
+              <label>{{ t('tag.selected', { count: selected.length }) }}</label>
+              <button v-if="selected.length" class="mini-btn" @click="clearAll">{{ t('tag.clearAll') }}</button>
             </div>
-            <div v-if="!selected.length" class="pv-empty">点击左侧标签加入，再点取消</div>
+            <div v-if="!selected.length" class="pv-empty">{{ t('tag.empty') }}</div>
             <div v-else class="pv-chips">
-              <span v-for="t in selected" :key="t" class="chip-on">
-                {{ t }}<button class="chip-x" @click="toggle(t)">×</button>
+              <span v-for="tag in selected" :key="tag" class="chip-on">
+                {{ tag }}<button class="chip-x" @click="toggle(tag)">×</button>
               </span>
             </div>
           </div>
 
           <div class="pv-block pv-gen">
             <div class="pv-head">
-              <label>生成提示词</label>
+              <label>{{ t('tag.preview') }}</label>
               <div class="pv-meta">
                 <span v-if="genMeta" class="pv-meta-text">{{ genMeta.model }} · {{ genMeta.elapsed }}s</span>
                 <button class="btn btn-secondary btn-sm" :disabled="generating || !selected.length" @click="generate">
-                  {{ generating ? '生成中…' : '生成提示词' }}
+                  {{ generating ? t('tag.generating') : t('tag.generate') }}
                 </button>
               </div>
             </div>
@@ -139,15 +142,15 @@ function close() {
               v-model="preview"
               class="pv-textarea"
               rows="7"
-              placeholder="选择标签后点击「生成提示词」，qwen 将组合出完整提示词，可在此手动修改"
+              :placeholder="t('tag.placeholder')"
             ></textarea>
           </div>
         </div>
       </div>
 
       <div class="tag-actions">
-        <button class="btn btn-secondary" @click="close">关闭</button>
-        <button class="btn" :disabled="!preview.trim()" @click="apply">回填至描述框</button>
+        <button class="btn btn-secondary" @click="close">{{ t('opt.close') }}</button>
+        <button class="btn" :disabled="!preview.trim()" @click="apply">{{ t('tag.apply') }}</button>
       </div>
     </div>
   </div>

@@ -2,6 +2,7 @@
 // 模型选择：自定义下拉（深色主题下原生 select 选项文字不清晰，改可控样式）
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useModelStore } from '@/stores/model'
+import { useI18n } from '@/i18n'
 
 const props = defineProps<{
   modelValue: string
@@ -14,6 +15,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 const store = useModelStore()
+const { t } = useI18n()
 
 const DEFAULT_OPTIONS = [
   { value: 'qwen-image-2.1', name: 'Qwen-Image-2.1' },
@@ -40,7 +42,7 @@ const currentName = computed(() => OPTIONS.value.find((o) => o.value === props.m
 function stateOf(id: string): string {
   const m = store.models.find((x) => x.id === id)
   if (!m) return ''
-  return m.loaded ? '已加载' : m.status === 'loading' ? '加载中…' : ''
+  return m.loaded ? t('selector.loaded') : m.status === 'loading' ? t('selector.loading') : ''
 }
 
 function choose(value: string) {

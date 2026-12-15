@@ -11,6 +11,9 @@ import HistoryGallery from '@/components/HistoryGallery.vue'
 import FileDropUpload from '@/components/FileDropUpload.vue'
 import FieldGroup from '@/components/FieldGroup.vue'
 import Badge from '@/components/Badge.vue'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const store = useTaskStore()
 const route = useRoute()
@@ -97,7 +100,7 @@ const SCALES = [
 const scale = ref('2')
 
 const MODES = [
-  { value: 'single', label: '单张' },
+  { value: 'single', label: t('upscale.modeSingle') },
 ]
 
 function onImage(f: File) {
@@ -122,7 +125,7 @@ async function submit() {
       form.append('src_image', srcImage.value)
     } else {
       if (!imageFile.value) {
-        error.value = '请先上传图片'
+        error.value = t('upscale.requireImage')
         return
       }
       form.append('image', imageFile.value)
@@ -147,42 +150,42 @@ async function submit() {
   <div class="workspace">
     <section class="panel card">
       <h2 class="panel-title">
-        图像放大
+        {{ t('upscale.title') }}
       </h2>
 
-      <FieldGroup title="任务模式">
-        <label>模式</label>
+      <FieldGroup :title="t('upscale.mode')">
+        <label>{{ t('upscale.mode') }}</label>
         <RatioSelector v-model="mode" :options="MODES" />
       </FieldGroup>
 
-      <FieldGroup title="素材">
-        <label>原图（必传）</label>
+      <FieldGroup :title="t('edit.srcSingle')">
+        <label>{{ t('upscale.src') }}</label>
         <FileDropUpload :preview-url="originalUrl" @file="onImage" />
       </FieldGroup>
 
-      <FieldGroup title="放大参数">
-        <label>放大引擎</label>
+      <FieldGroup :title="t('edit.sampling')">
+        <label>{{ t('upscale.engine') }}</label>
         <RatioSelector v-model="engine" :options="ENGINES" />
 
-        <label>倍数</label>
+        <label>{{ t('upscale.scale') }}</label>
         <RatioSelector v-model="scale" :options="SCALES" />
       </FieldGroup>
 
       <div class="execute">
         <div v-if="error" class="error">{{ error }}</div>
         <button class="btn generate" :disabled="busy || store.activeCount > 0" @click="submit">
-          {{ busy ? '提交中…' : '开始放大' }}
+          {{ busy ? t('edit.submitting') : t('upscale.start') }}
         </button>
-        <div v-if="store.activeCount > 0" class="queue-hint">有任务执行中，新任务将排队（单张约 1-4 分钟）</div>
+        <div v-if="store.activeCount > 0" class="queue-hint">{{ t('upscale.queueHint') }}</div>
       </div>
     </section>
 
     <section class="panel card result-panel">
       <h2 class="panel-title">
-        结果
-        <Badge v-if="latestTask && latestTask.status === 'succeeded'" type="ok">成功</Badge>
-        <Badge v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')" type="warn">进行中</Badge>
-        <Badge v-else type="idle">空闲</Badge>
+        {{ t('edit.result') }}
+        <Badge v-if="latestTask && latestTask.status === 'succeeded'" type="ok">{{ t('edit.success') }}</Badge>
+        <Badge v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')" type="warn">{{ t('edit.running') }}</Badge>
+        <Badge v-else type="idle">{{ t('edit.idle') }}</Badge>
       </h2>
 
       <div class="result-split">
@@ -190,7 +193,7 @@ async function submit() {
         <div class="preview-area">
           <template v-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')">
             <div class="preview-placeholder">
-              {{ latestTask.status === 'queued' ? '排队中，请稍候…' : '放大中，完成后自动回传展示…' }}
+              {{ latestTask.status === 'queued' ? t('edit.queuedWait') : t('upscale.processing') }}
             </div>
           </template>
           <template v-else-if="historyPreview">
@@ -199,7 +202,7 @@ async function submit() {
               ref="sliderRef"
               :before="assetUrl(`/api/outputs/${historyPreview.stamp}/${historyPreview.source}`)"
               :after="historyPreview.url"
-              :labels="{ left: '原图', right: '放大' }"
+              :labels="{ left: t('gal.original'), right: t('ba.rightUpscale') }"
             />
             <template v-else>
               <div class="preview-img-wrap">
@@ -213,7 +216,7 @@ async function submit() {
                 <span v-if="historySize" class="size-badge">{{ historySize }}</span>
                 <button
                   class="dl-btn"
-                  title="下载图片"
+                  :title="t('upscale.download')"
                   @click.stop="downloadImage(historyPreview.url, `upscale_${historyPreview.stamp}.png`)"
                 >
                   ⬇
@@ -234,14 +237,14 @@ async function submit() {
               ref="sliderRef"
               :before="originalUrl"
               :after="store.lastResult.outputs[0]"
-              :labels="{ left: '原图', right: '放大' }"
+              :labels="{ left: t('gal.original'), right: t('ba.rightUpscale') }"
             />
           </template>
           <template v-else-if="originalUrl">
             <!-- 已设置原图（上传/带入），尚未生成结果：显示原图，滑块在最右 -->
-            <BeforeAfterSlider ref="sliderRef" :before="originalUrl" :labels="{ left: '原图' }" />
+            <BeforeAfterSlider ref="sliderRef" :before="originalUrl" :labels="{ left: t('gal.original') }" />
           </template>
-          <div v-else class="preview-placeholder">确认素材与参数后，点击「开始放大」，对比结果将展示在这里</div>
+          <div v-else class="preview-placeholder">{{ t('upscale.placeholder') }}</div>
         </div>
 
         <!-- 右（1fr）：放大历史 -->
@@ -249,7 +252,7 @@ async function submit() {
           <HistoryGallery
             ref="galleryRef"
             type="upscale"
-            title="放大历史"
+            :title="t('upscale.history')"
             @loaded="onHistoryLoaded"
             @select="onHistorySelect"
             @goto="(p: any) => $router.push({ path: `/workspace/${p.action}`, query: { src: p.stamp, img: p.image } })"

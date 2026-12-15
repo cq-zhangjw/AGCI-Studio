@@ -8,6 +8,7 @@
 
 import { ref } from 'vue'
 import { api } from '@/api/client'
+import { translate } from '@/i18n'
 import type { CategoryMeta } from '@/types'
 
 const cacheRef = ref<CategoryMeta[]>([])
@@ -42,9 +43,12 @@ export function defaultCategory(): string {
   return defaultKey || 'landscape'
 }
 
-/** 按 key 取展示名；未命中返回 fallback（默认原 key）。 */
+/** 按 key 取展示名：优先 i18n 覆盖 → 后端字典 label → 原 key。 */
 export function labelOf(key?: string | null, fallback?: string): string {
   if (!key) return fallback ?? ''
+  const i18nKey = `category.${key}`
+  const localized = translate(i18nKey)
+  if (localized && localized !== i18nKey) return localized
   const hit = cacheRef.value.find((c) => c.key === key)
   return hit?.label ?? fallback ?? key
 }

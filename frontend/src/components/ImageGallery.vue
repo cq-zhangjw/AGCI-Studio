@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { assetUrl } from '@/api/client'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 defineProps<{
   images: string[]
@@ -12,18 +15,18 @@ defineProps<{
   <div class="gallery" :class="{ single: images.length === 1 }">
     <template v-if="compareWith">
       <figure class="cell compare">
-        <figcaption>{{ compareLabels?.left ?? '原图' }}</figcaption>
+        <figcaption>{{ compareLabels?.left ?? t('gal.original') }}</figcaption>
         <img :src="assetUrl(compareWith)" alt="before" />
       </figure>
       <figure class="cell compare">
-        <figcaption>{{ compareLabels?.right ?? '结果' }}</figcaption>
+        <figcaption>{{ compareLabels?.right ?? t('gal.result') }}</figcaption>
         <img :src="assetUrl(images[0])" alt="after" />
       </figure>
     </template>
     <template v-else>
       <figure v-for="(img, i) in images" :key="img" class="cell">
         <img :src="assetUrl(img)" :alt="`result ${i + 1}`" loading="lazy" />
-        <a class="download" :href="assetUrl(img)" download :title="`下载结果 ${i + 1}`">⤓</a>
+        <a class="download" :href="assetUrl(img)" download :title="t('gal.downloadResult', { n: i + 1 })">⤓</a>
       </figure>
     </template>
   </div>

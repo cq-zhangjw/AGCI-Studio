@@ -5,7 +5,9 @@ import { assetUrl } from '@/api/client'
 import Badge from '@/components/Badge.vue'
 import LogModal from '@/components/LogModal.vue'
 import type { TaskDetail } from '@/types'
+import { useI18n } from '@/i18n'
 
+const { t } = useI18n()
 const store = useTaskStore()
 const visible = ref(true)
 
@@ -19,15 +21,16 @@ function openLog(task: TaskDetail) {
 }
 
 const TYPE_LABEL: Record<string, string> = {
-  'text-to-image': '文生图',
-  edit: '图像编辑',
-  outpaint: '扩图',
-  upscale: '放大',
-  'upscale-folder': '批量放大',
+  'text-to-image': 'type.text-to-image',
+  edit: 'type.edit',
+  outpaint: 'type.outpaint',
+  upscale: 'type.upscale',
+  'upscale-folder': 'type.upscale-folder',
 }
 
-function typeLabel(t: string): string {
-  return TYPE_LABEL[t] ?? t
+function typeLabel(type: string): string {
+  const key = TYPE_LABEL[type]
+  return key ? t(key) : type
 }
 
 function statusBadgeType(status: string): 'ok' | 'warn' | 'idle' | 'danger' {
@@ -67,58 +70,58 @@ onMounted(load)
 <template>
   <section class="history card">
     <div class="head">
-      <h3>任务历史</h3>
+      <h3>{{ t('hist.title') }}</h3>
       <div class="head-actions">
-        <span class="count mono">{{ tasks.length }} 条</span>
-        <button class="btn btn-secondary btn-sm" @click="load">刷新</button>
+        <span class="count mono">{{ t('hist.count', { n: tasks.length }) }}</span>
+        <button class="btn btn-secondary btn-sm" @click="load">{{ t('output.refresh') }}</button>
         <button class="btn btn-secondary btn-sm" @click="visible = !visible">
-          {{ visible ? '收起' : '展开' }}
+          {{ visible ? t('hist.collapse') : t('hist.expand') }}
         </button>
       </div>
     </div>
 
-    <div v-if="!tasks.length" class="empty">暂无任务记录</div>
+    <div v-if="!tasks.length" class="empty">{{ t('hist.empty') }}</div>
 
     <div v-else-if="visible" class="task-list">
-      <div v-for="t in tasks" :key="t.id" class="task">
+      <div v-for="task in tasks" :key="task.id" class="task">
         <div class="task-main">
           <div class="task-line1">
-            <Badge :type="statusBadgeType(t.status)">{{ t.status }}</Badge>
-            <span class="type">{{ typeLabel(t.type) }}</span>
-            <span v-if="t.model" class="model mono">{{ t.model }}</span>
-            <span class="time mono">{{ fmtTime(t.created_at) }}</span>
+            <Badge :type="statusBadgeType(task.status)">{{ task.status }}</Badge>
+            <span class="type">{{ typeLabel(task.type) }}</span>
+            <span v-if="task.model" class="model mono">{{ task.model }}</span>
+            <span class="time mono">{{ fmtTime(task.created_at) }}</span>
           </div>
-          <div v-if="t.prompt" class="task-prompt" :title="t.prompt">{{ t.prompt }}</div>
-          <div v-if="t.error" class="task-error" :title="t.error">{{ t.error }}</div>
+          <div v-if="task.prompt" class="task-prompt" :title="task.prompt">{{ task.prompt }}</div>
+          <div v-if="task.error" class="task-error" :title="task.error">{{ task.error }}</div>
           <div class="task-line2">
-            <span class="meta">耗时 {{ fmtElapsed(t.elapsed_seconds) }}</span>
-            <span v-if="t.steps_per_second != null" class="meta">
-              {{ t.steps_per_second.toFixed(2) }} steps/s
+            <span class="meta">{{ t('hist.elapsed', { val: fmtElapsed(task.elapsed_seconds) }) }}</span>
+            <span v-if="task.steps_per_second != null" class="meta">
+              {{ task.steps_per_second.toFixed(2) }} steps/s
             </span>
-            <span v-if="t.model_load_seconds != null" class="meta">
-              加载 {{ t.model_load_seconds.toFixed(1) }}s
+            <span v-if="task.model_load_seconds != null" class="meta">
+              {{ t('hist.modelLoad', { val: task.model_load_seconds.toFixed(1) }) }}
             </span>
           </div>
         </div>
         <button
           class="btn btn-secondary btn-sm"
-          title="查看运行日志"
-          @click="openLog(t)"
+          :title="t('hist.viewLog')"
+          @click="openLog(task)"
         >
           📋
         </button>
         <button
           class="btn btn-danger btn-sm task-del"
           :title="
-            t.status === 'queued' || t.status === 'running' ? '取消并删除（运行中将打断）' : '删除记录'
+            task.status === 'queued' || task.status === 'running' ? t('hist.cancelDelete') : t('hist.delete')
           "
-          @click="store.removeTask(t.id)"
+          @click="store.removeTask(task.id)"
         >
-          删除
+          {{ t('hist.deleteAction') }}
         </button>
-        <div v-if="t.outputs && t.outputs.length" class="task-thumbs">
+        <div v-if="task.outputs && task.outputs.length" class="task-thumbs">
           <a
-            v-for="img in t.outputs.slice(0, 3)"
+            v-for="img in task.outputs.slice(0, 3)"
             :key="img"
             :href="assetUrl(img)"
             target="_blank"
@@ -126,7 +129,7 @@ onMounted(load)
           >
             <img :src="assetUrl(img)" :alt="img" loading="lazy" />
           </a>
-          <span v-if="t.outputs.length > 3" class="more mono">+{{ t.outputs.length - 3 }}</span>
+          <span v-if="task.outputs.length > 3" class="more mono">+{{ task.outputs.length - 3 }}</span>
         </div>
       </div>
     </div>

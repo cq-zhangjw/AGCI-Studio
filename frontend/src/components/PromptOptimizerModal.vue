@@ -2,6 +2,9 @@
 // 提示词优化：文本框右上角 ✨ 按钮 + 弹窗（优化结果 → 应用回填 / 复制 / 关闭）
 import { ref } from 'vue'
 import { api } from '@/api/client'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   modelValue: string
@@ -74,12 +77,12 @@ async function copy() {
     <button
       class="optimize-btn"
       :disabled="disabled || loading || !modelValue.trim()"
-      :title="loading ? '优化中…' : 'AI 优化提示词'"
+      :title="loading ? t('opt.optimizing') : t('opt.optimize')"
       @click="runOptimize()"
     >
       <span v-if="loading" class="spinner" />
       <span v-else>✨</span>
-      <span class="btn-text">{{ loading ? '优化中' : 'AI 优化' }}</span>
+      <span class="btn-text">{{ loading ? t('opt.optimizing') : t('opt.optimizeBtn') }}</span>
     </button>
 
     <div v-if="error" class="optimize-error">{{ error }}</div>
@@ -88,14 +91,14 @@ async function copy() {
     <div v-if="open" class="modal-mask" @click.self="open = false">
       <div class="modal card">
         <div class="modal-head">
-          <h3>提示词优化</h3>
-          <button class="close" title="关闭" @click="open = false">×</button>
+          <h3>{{ t('opt.title') }}</h3>
+          <button class="close" :title="t('opt.close')" @click="open = false">×</button>
         </div>
 
         <div class="modal-meta">
           <span class="badge badge-ok">{{ modelName }}</span>
-          <span v-if="props.layout" class="badge badge-layout">布局 JSON 模式</span>
-          <span v-if="elapsed !== null" class="meta-time">耗时 {{ elapsed }}s</span>
+          <span v-if="props.layout" class="badge badge-layout">{{ t('opt.layoutJson') }}</span>
+          <span v-if="elapsed !== null" class="meta-time">{{ t('opt.elapsed', { val: elapsed }) }}</span>
         </div>
 
         <div v-if="error" class="modal-error">{{ error }}</div>
@@ -103,30 +106,30 @@ async function copy() {
         <div class="cols">
           <div class="col">
             <div class="col-head">
-              <label>原文（可编辑）</label>
+              <label>{{ t('opt.original') }}</label>
               <button
                 class="reopt-btn"
                 :disabled="loading || !original.trim()"
-                :title="loading ? '优化中…' : '按左侧原文重新优化'"
+                :title="loading ? t('opt.optimizing') : t('opt.reoptimize')"
                 @click="reOptimize"
               >
                 <span v-if="loading" class="spinner" />
                 <span v-else>✨</span>
-                <span>优化</span>
+                <span>{{ t('opt.optimizeAction') }}</span>
               </button>
             </div>
             <textarea v-model="original"></textarea>
           </div>
           <div class="col">
-            <label>优化结果（可编辑）</label>
+            <label>{{ t('opt.result') }}</label>
             <textarea v-model="optimized"></textarea>
           </div>
         </div>
 
         <div class="modal-actions">
-          <button class="btn btn-secondary" @click="copy">{{ copied ? '已复制 ✓' : '复制' }}</button>
-          <button class="btn btn-secondary" @click="open = false">关闭</button>
-          <button class="btn" :disabled="!optimized.trim()" @click="apply">应用回填</button>
+          <button class="btn btn-secondary" @click="copy">{{ copied ? t('opt.copied') : t('opt.copy') }}</button>
+          <button class="btn btn-secondary" @click="open = false">{{ t('opt.close') }}</button>
+          <button class="btn" :disabled="!optimized.trim()" @click="apply">{{ t('opt.apply') }}</button>
         </div>
       </div>
     </div>

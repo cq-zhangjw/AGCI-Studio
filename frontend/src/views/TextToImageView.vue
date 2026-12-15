@@ -16,12 +16,14 @@ import FieldGroup from '@/components/FieldGroup.vue'
 import Badge from '@/components/Badge.vue'
 import { generateRandomPrompt } from '@/utils/randomPrompt'
 import { cachedCategories, labelOf, loadCategories } from '@/utils/categories'
+import { useI18n } from '@/i18n'
 import type { OutputRun } from '@/types'
 
 const store = useTaskStore()
 const router = useRouter()
 const reuse = useReuseStore()
 const modelStore = useModelStore()
+const { t } = useI18n()
 
 const prompt = ref('夏日冰饮节海报：夏日冰饮节主标题、冰爽一夏副标题、冰饮与水果元素、渐变蓝橙背景、商业促销设计')
 const negative = ref('blurry, low quality, watermark, text artifacts')
@@ -100,7 +102,7 @@ const RATIOS = [
   { value: '3:4', label: '3:4' },
   { value: '16:9', label: '16:9' },
   { value: '9:16', label: '9:16' },
-  { value: 'custom', label: '自定义' },
+  { value: 'custom', label: t('ratio.custom') },
 ]
 
 const DIMS: Record<string, [number, number]> = {
@@ -341,7 +343,7 @@ const curCategory = computed(() => {
   if (run?.category) return run.category
   return p.category ?? ''
 })
-const curCategoryLabel = computed(() => labelOf(curCategory.value, '未分类'))
+const curCategoryLabel = computed(() => labelOf(curCategory.value, t('result.uncategorized')))
 function onCatDocClick() {
   catOpen.value = false
 }
@@ -461,7 +463,7 @@ function onHistoryDeleted(e: { stamp: string; image: string; remaining: number }
 
 async function generate() {
   if (!prompt.value.trim()) {
-    error.value = '请输入生成描述'
+    error.value = t('validate.promptRequired')
     return
   }
   let w: number
@@ -470,15 +472,15 @@ async function generate() {
     w = Math.round(customW.value || 0)
     h = Math.round(customH.value || 0)
     if (!w || !h) {
-      error.value = '请输入自定义宽度和高度'
+      error.value = t('validate.dimRequired')
       return
     }
     if (w % 16 !== 0 || h % 16 !== 0) {
-      error.value = '自定义宽高必须是 16 的倍数'
+      error.value = t('validate.dimMultiple')
       return
     }
     if (w > 4096 || h > 4096) {
-      error.value = '单边最大不超过 4096；超过 1280 时后端会先生成 ≤1280 再超分还原到目标尺寸'
+      error.value = t('validate.dimMax')
       return
     }
   } else {
@@ -513,35 +515,35 @@ async function generate() {
   <div class="workspace">
     <section class="panel card">
       <h2 class="panel-title">
-        文生图
-        <Badge type="brand" :dot="false">5 模型</Badge>
+        {{ t('t2i.title') }}
+        <Badge type="brand" :dot="false">{{ modelStore.models.length }} {{ t('t2i.modelsUnit') }}</Badge>
       </h2>
 
-      <FieldGroup title="模型选择">
+      <FieldGroup :title="t('t2i.model')">
         <ModelSelector v-model="model" model-id="qwen-image-2.1" />
       </FieldGroup>
 
-      <FieldGroup title="提示词">
+      <FieldGroup :title="t('t2i.prompt')">
         <div class="prompt-head">
-          <label>生成描述</label>
+          <label>{{ t('t2i.desc') }}</label>
           <div class="prompt-actions">
-            <button class="icon-btn" title="热门标签灵感（分类选标签，AI 组合成提示词）" @click="tagOpen = true">🏷</button>
-            <button class="icon-btn" :disabled="randomLoading" :title="randomLoading ? 'AI 生成中…' : 'AI 随机生成一条创意提示词'" @click="handleRandom">
+            <button class="icon-btn" :title="t('t2i.tagTitle')" @click="tagOpen = true">🏷</button>
+            <button class="icon-btn" :disabled="randomLoading" :title="randomLoading ? t('t2i.randomLoading') : t('t2i.randomTitle')" @click="handleRandom">
               <span v-if="randomLoading" class="spinner-mini" />
               <span v-else>🎲</span>
             </button>
-            <PromptOptimizerModal v-model="prompt" :model-id="model" :layout="false" @apply="(t: string) => (prompt = t)" />
+            <PromptOptimizerModal v-model="prompt" :model-id="model" :layout="false" @apply="(val: string) => (prompt = val)" />
           </div>
         </div>
-        <textarea v-model="prompt" :rows="4" placeholder="描述你想生成的画面与文字…"></textarea>
+        <textarea v-model="prompt" :rows="4" :placeholder="t('t2i.promptPlaceholder')"></textarea>
 
-        <label>负面提示词</label>
-        <input v-model="negative" placeholder="不想要的内容（可选）" />
+        <label>{{ t('t2i.negative') }}</label>
+        <input v-model="negative" :placeholder="t('t2i.negativePlaceholder')" />
       </FieldGroup>
 
-      <PromptTagModal v-model="tagOpen" :model-id="model" @apply="(t: string) => (prompt = t)" />
+      <PromptTagModal v-model="tagOpen" :model-id="model" @apply="(val: string) => (prompt = val)" />
 
-      <FieldGroup title="画布比例（宽高比）">
+      <FieldGroup :title="t('t2i.ratio')">
         <RatioSelector v-model="ratio" :options="RATIOS" />
         <div class="custom-ratio">
           <input
@@ -550,7 +552,7 @@ async function generate() {
             class="cr-input"
             min="32"
             step="32"
-            placeholder="宽度"
+            :placeholder="t('t2i.width')"
             @input="onCustomInput"
             @blur="onBlurDim('w')"
           />
@@ -561,13 +563,13 @@ async function generate() {
             class="cr-input"
             min="32"
             step="32"
-            placeholder="高度"
+            :placeholder="t('t2i.height')"
             @input="onCustomInput"
             @blur="onBlurDim('h')"
           />
           <span class="tip-wrap">
             <span class="tip-q">?</span>
-            <span class="tip-box">宽高必须是 16 的倍数（支持 1328×1328 原生分辨率）；单边最大 4096，超过 1280 时后端先生成 ≤1280 再超分还原到目标尺寸</span>
+            <span class="tip-box">{{ t('t2i.ratioTip') }}</span>
           </span>
         </div>
         <div v-if="dimHint" class="dim-hint">{{ dimHint }}</div>
@@ -575,22 +577,22 @@ async function generate() {
 
       <div class="sampling-group">
         <button class="sampling-toggle" type="button" @click="showSampling = !showSampling">
-          <span>采样参数</span>
+          <span>{{ t('t2i.sampling') }}</span>
           <span class="sampling-chev" :class="{ open: showSampling }">▾</span>
         </button>
         <div v-show="showSampling" class="sampling-body">
           <div class="fields-grid">
-            <ParamNumberField v-model="steps" :min="1" :max="40" label="采样步数" />
-            <ParamNumberField v-if="showCfg" v-model="cfg" :min="0" :max="20" :step="0.5" label="CFG 引导（0=引擎默认）" />
+            <ParamNumberField v-model="steps" :min="1" :max="40" :label="t('t2i.steps')" />
+            <ParamNumberField v-if="showCfg" v-model="cfg" :min="0" :max="20" :step="0.5" :label="t('t2i.cfg')" />
             <div class="seed-wrap">
               <div class="seed-field">
-                <label>种子</label>
+                <label>{{ t('t2i.seed') }}</label>
                 <input v-model.number="seed" class="seed-input mono" type="number" :min="0" :max="9999999999" />
               </div>
               <button
                 class="seed-random"
                 type="button"
-                title="随机 6 位种子"
+                :title="t('t2i.seedTitle')"
                 @click="randomSeed"
               >
                 🎲
@@ -603,18 +605,18 @@ async function generate() {
       <div class="execute">
         <div v-if="error" class="error">{{ error }}</div>
         <button class="btn generate" :disabled="busy" @click="generate">
-          {{ busy ? '提交中…' : '开始生成' }}
+          {{ busy ? t('t2i.submitting') : t('t2i.generate') }}
         </button>
-        <div v-if="store.activeCount > 0" class="queue-hint">有 {{ store.activeCount }} 个任务在排队执行，可继续提交（单 worker 串行）</div>
+        <div v-if="store.activeCount > 0" class="queue-hint">{{ t('t2i.queueHint', { count: store.activeCount }) }}</div>
       </div>
     </section>
 
     <section class="panel card result-panel">
       <h2 class="panel-title">
-        结果
-        <Badge v-if="latestTask && latestTask.status === 'succeeded'" type="ok">成功</Badge>
-        <Badge v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')" type="warn">进行中</Badge>
-        <Badge v-else type="idle">空闲</Badge>
+        {{ t('result.title') }}
+        <Badge v-if="latestTask && latestTask.status === 'succeeded'" type="ok">{{ t('result.success') }}</Badge>
+        <Badge v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')" type="warn">{{ t('result.running') }}</Badge>
+        <Badge v-else type="idle">{{ t('result.idle') }}</Badge>
       </h2>
 
       <div class="result-split">
@@ -630,17 +632,17 @@ async function generate() {
                 @load="onPreviewLoad"
               />
               <span v-if="previewSize" class="size-badge">{{ previewSize }}</span>
-              <button class="dl-btn" title="下载图片" @click.stop="downloadImage(previewUrl, `gen_${preview?.stamps?.[preview.index] || Date.now()}.png`)">⬇</button>
+              <button class="dl-btn" :title="t('result.download')" @click.stop="downloadImage(previewUrl, `gen_${preview?.stamps?.[preview.index] || Date.now()}.png`)">⬇</button>
               <button
                 v-if="hasHistory"
                 class="nav-btn nav-prev"
-                title="上一条历史（←）"
+                :title="t('result.prev')"
                 @click.stop="navHistory(-1)"
               >‹</button>
               <button
                 v-if="hasHistory"
                 class="nav-btn nav-next"
-                title="下一条历史（→）"
+                :title="t('result.next')"
                 @click.stop="navHistory(1)"
               >›</button>
             </div>
@@ -662,7 +664,7 @@ async function generate() {
                     :class="{ on: c.key === curCategory }"
                     @click.stop="setPreviewCategory(c.key)"
                   >
-                    {{ c.label }}
+                    {{ labelOf(c.key) }}
                   </button>
                 </div>
               </span>
@@ -671,10 +673,10 @@ async function generate() {
                 class="pin-toggle"
                 :class="{ on: preview.pinned }"
                 :disabled="pinBusy"
-                :title="preview.pinned ? '取消主页展示' : '加入主页展示（质量合格后手动收录）'"
+                :title="preview.pinned ? t('result.pinOff') : t('result.pinOn')"
                 @click.stop="togglePreviewPin"
               >
-                {{ preview.pinned ? '★ 已在主页' : '☆ 加入主页' }}
+                {{ preview.pinned ? t('result.pinned') : t('result.pin') }}
               </button>
             </div>
             <p v-if="preview?.prompt || prompt" class="preview-prompt" :title="preview?.prompt || prompt">
@@ -683,17 +685,17 @@ async function generate() {
           </template>
           <template v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')">
             <div v-if="latestTask.progress?.preview_url" class="preview-live">
-              <img :src="latestTask.progress.preview_url" alt="生成中预览" />
+              <img :src="latestTask.progress.preview_url" :alt="t('result.previewAlt')" />
               <div class="preview-live-meta">
                 <span class="live-dot"></span>
-                <span>采样 {{ latestTask.progress.step }}/{{ latestTask.progress.total }} · {{ latestTask.progress.percent }}%</span>
+                <span>{{ t('result.sampling', { step: latestTask.progress.step, total: latestTask.progress.total, percent: latestTask.progress.percent }) }}</span>
               </div>
             </div>
             <div v-else class="preview-placeholder">
-              {{ latestTask.status === 'queued' ? '排队中，请稍候…' : '生成中，完成后自动回传展示…' }}
+              {{ latestTask.status === 'queued' ? t('result.queued') : t('result.generating') }}
             </div>
           </template>
-          <div v-else class="preview-placeholder">输入描述，点击「开始生成」，成品将展示在这里</div>
+          <div v-else class="preview-placeholder">{{ t('result.placeholder') }}</div>
         </div>
 
         <!-- 下半：图片历史 -->

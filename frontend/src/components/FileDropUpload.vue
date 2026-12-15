@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -53,7 +56,7 @@ function handleFile(file: File | undefined | null) {
   const isAudio = props.kind === 'audio'
   const mimeOk = isAudio ? file.type.startsWith('audio/') : file.type.startsWith('image/')
   if (!mimeOk) {
-    alert(isAudio ? '请上传音频文件' : '请上传图片文件')
+    alert(isAudio ? t('upload.requireAudio') : t('upload.requireImage'))
     return
   }
   broken.value = false
@@ -89,13 +92,13 @@ function onPick(e: Event) {
       style="display: none"
       @change="onPick"
     />
-    <button v-if="preview" class="clear-btn" type="button" title="清除已上传素材" @click.stop="onClear">✕</button>
+    <button v-if="preview" class="clear-btn" type="button" :title="t('upload.clear')" @click.stop="onClear">✕</button>
     <audio v-if="kind === 'audio' && preview" :src="preview" controls class="preview audio-preview" />
     <img v-else-if="preview" :src="preview" alt="preview" class="preview" @error="onPreviewError" />
-    <div v-else-if="broken" class="broken">{{ kind === 'audio' ? '音频不可用（可能已被删除）' : '图片不可用（可能已被删除）' }}</div>
+    <div v-else-if="broken" class="broken">{{ kind === 'audio' ? t('upload.brokenAudio') : t('upload.brokenImage') }}</div>
     <template v-else>
       <div class="icon">{{ kind === 'audio' ? '🎤' : '🖼' }}</div>
-      <div v-if="!props.hideHint" class="hint">{{ kind === 'audio' ? '点击或拖拽上传参考音频' : '点击或拖拽上传图片' }}</div>
+      <div v-if="!props.hideHint" class="hint">{{ kind === 'audio' ? t('upload.hintAudio') : t('upload.hintImage') }}</div>
     </template>
   </div>
 </template>

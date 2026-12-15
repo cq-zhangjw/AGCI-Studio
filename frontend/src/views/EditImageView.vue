@@ -13,6 +13,9 @@ import ModelSelector from '@/components/ModelSelector.vue'
 import PromptOptimizerModal from '@/components/PromptOptimizerModal.vue'
 import FieldGroup from '@/components/FieldGroup.vue'
 import Badge from '@/components/Badge.vue'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const store = useTaskStore()
 const route = useRoute()
@@ -468,18 +471,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 async function submit() {
   if (mode.value === 'single') {
     if (!imageFile.value && !(srcMode.value && srcStamp.value && srcImage.value)) {
-      error.value = '请先上传原图'
+      error.value = t('edit.requireOriginal')
       return
     }
   } else {
     const hasSrc = fusionSrcMode.value && fusionSrcUrls.value.some(Boolean)
     if (!hasSrc && !fusionFiles.value.some((f) => f)) {
-      error.value = '请至少上传一张图片'
+      error.value = t('edit.requireImage')
       return
     }
   }
   if (!prompt.value.trim()) {
-    error.value = '请输入编辑说明'
+    error.value = t('edit.requirePrompt')
     return
   }
   error.value = ''
@@ -533,7 +536,7 @@ async function submit() {
   <div class="workspace">
     <section class="panel card">
       <h2 class="panel-title">
-        图像编辑
+        {{ t('edit.title') }}
         <Badge type="brand" :dot="false">Qwen / FLUX</Badge>
       </h2>
 
@@ -543,20 +546,20 @@ async function submit() {
           class="mode-btn"
           :class="{ on: mode === 'single' }"
           @click="mode = 'single'"
-        >单图编辑</button>
+        >{{ t('edit.modeSingle') }}</button>
         <button
           type="button"
           class="mode-btn"
           :class="{ on: mode === 'fusion' }"
           @click="mode = 'fusion'"
-        >多图融合</button>
+        >{{ t('edit.modeFusion') }}</button>
       </div>
 
-      <FieldGroup title="模型选择">
+      <FieldGroup :title="t('edit.model')">
         <ModelSelector v-model="model" model-id="qwen-image-2.1" :options="EDIT_MODELS" />
       </FieldGroup>
 
-      <FieldGroup :title="mode === 'single' ? '原图（必传）' : '图片素材（至少 1 张）'">
+      <FieldGroup :title="mode === 'single' ? t('edit.srcSingle') : t('edit.srcFusion')">
         <template v-if="mode === 'single'">
           <FileDropUpload :preview-url="originalUrl" @file="onImage" />
         </template>
@@ -580,24 +583,24 @@ async function submit() {
         </template>
       </FieldGroup>
 
-      <FieldGroup title="编辑指令">
+      <FieldGroup :title="t('edit.instruction')">
         <div class="prompt-head">
-          <label>编辑说明</label>
-          <PromptOptimizerModal v-model="prompt" :model-id="model" @apply="(t: string) => (prompt = t)" />
+          <label>{{ t('edit.promptLabel') }}</label>
+          <PromptOptimizerModal v-model="prompt" :model-id="model" @apply="(val: string) => (prompt = val)" />
         </div>
-        <textarea v-model="prompt" rows="3" placeholder="描述要修改的内容…（多图融合：描述如何组合这些图片）"></textarea>
+        <textarea v-model="prompt" rows="3" :placeholder="t('edit.promptPlaceholder')"></textarea>
       </FieldGroup>
 
       <div class="sampling-group">
         <button class="sampling-toggle" type="button" @click="showSampling = !showSampling">
-          <span>采样参数</span>
+          <span>{{ t('edit.sampling') }}</span>
           <span class="sampling-chev" :class="{ open: showSampling }">▾</span>
         </button>
         <div v-show="showSampling" class="sampling-body">
-          <ParamNumberField v-model="steps" :min="1" :max="40" label="采样步数" />
-          <ParamNumberField v-model="seed" :min="0" :max="999999999" label="种子（0=随机）" />
+          <ParamNumberField v-model="steps" :min="1" :max="40" :label="t('edit.steps')" />
+          <ParamNumberField v-model="seed" :min="0" :max="999999999" :label="t('edit.seed')" />
           <div class="size-row">
-            <span class="size-label">输出尺寸</span>
+            <span class="size-label">{{ t('edit.size') }}</span>
             <div class="size-chips">
               <button
                 type="button"
@@ -605,7 +608,7 @@ async function submit() {
                 :class="{ active: !sizeCustom }"
                 @click="sizeCustom = false"
               >
-                跟随原图
+                {{ t('edit.fitOriginal') }}
               </button>
               <button
                 v-for="r in OUT_RATIOS"
@@ -623,14 +626,14 @@ async function submit() {
                 :class="{ active: sizeCustom && outRatio === 'custom' }"
                 @click="onOutDimInput"
               >
-                自定义
+                {{ t('edit.custom') }}
               </button>
             </div>
             <div v-if="sizeCustom" class="size-inputs">
               <input v-model.number="outW" type="number" :min="64" :max="4096" step="16" class="size-input mono" @input="onOutDimInput" @blur="outW = normalizeOut(outW)" />
               <span class="size-x">×</span>
               <input v-model.number="outH" type="number" :min="64" :max="4096" step="16" class="size-input mono" @input="onOutDimInput" @blur="outH = normalizeOut(outH)" />
-              <span class="size-hint">16 倍数 · ≤4096</span>
+              <span class="size-hint">{{ t('edit.sizeHint') }}</span>
             </div>
           </div>
         </div>
@@ -639,18 +642,18 @@ async function submit() {
       <div class="execute">
         <div v-if="error" class="error">{{ error }}</div>
         <button class="btn generate" :disabled="busy" @click="submit">
-          {{ busy ? '提交中…' : mode === 'single' ? '开始编辑' : '开始融合' }}
+          {{ busy ? t('edit.submitting') : mode === 'single' ? t('edit.startSingle') : t('edit.startFusion') }}
         </button>
-        <div v-if="store.activeCount > 0" class="queue-hint">有任务执行中，新任务将排队</div>
+        <div v-if="store.activeCount > 0" class="queue-hint">{{ t('edit.queueHint') }}</div>
       </div>
     </section>
 
     <section class="panel card result-panel">
       <h2 class="panel-title">
-        结果
-        <Badge v-if="latestTask && latestTask.status === 'succeeded'" type="ok">成功</Badge>
-        <Badge v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')" type="warn">进行中</Badge>
-        <Badge v-else type="idle">空闲</Badge>
+        {{ t('edit.result') }}
+        <Badge v-if="latestTask && latestTask.status === 'succeeded'" type="ok">{{ t('edit.success') }}</Badge>
+        <Badge v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')" type="warn">{{ t('edit.running') }}</Badge>
+        <Badge v-else type="idle">{{ t('edit.idle') }}</Badge>
       </h2>
 
       <div class="result-split">
@@ -660,7 +663,7 @@ async function submit() {
             <template v-if="mode === 'fusion'">
               <div class="fusion-compare">
                 <div class="fc-side fc-materials">
-                  <div class="fc-label">素材（{{ fusionCount }} 张）</div>
+                  <div class="fc-label">{{ t('edit.fusionCount', { n: fusionCount }) }}</div>
                   <div v-if="fusionSrcMode && fusionSrcUrls.some(Boolean)" class="fc-grid">
                     <img
                       v-for="(u, idx) in fusionSrcUrls.filter(Boolean)"
@@ -681,10 +684,10 @@ async function submit() {
                       @click="openLightbox(fusionUrlOf(f))"
                     />
                   </div>
-                  <div v-else class="preview-placeholder">上传图片后显示素材</div>
+                  <div v-else class="preview-placeholder">{{ t('edit.uploadAsset') }}</div>
                 </div>
                 <div class="fc-side">
-                  <div class="fc-label">融合结果</div>
+                  <div class="fc-label">{{ t('edit.fusionResult') }}</div>
                   <img
                     v-if="resultUrl"
                     :src="resultUrl"
@@ -692,8 +695,8 @@ async function submit() {
                     alt="融合结果"
                     @click="openLightbox(resultUrl)"
                   />
-                  <div v-else-if="viewingRunning" class="preview-placeholder">该任务生成中，完成后自动回传展示…</div>
-                  <div v-else class="preview-placeholder">等待融合结果</div>
+                  <div v-else-if="viewingRunning" class="preview-placeholder">{{ t('edit.runningFusion') }}</div>
+                  <div v-else class="preview-placeholder">{{ t('edit.waitFusion') }}</div>
                 </div>
               </div>
             </template>
@@ -703,7 +706,7 @@ async function submit() {
                 ref="sliderRef"
                 :before="compareLeft"
                 :after="resultUrl"
-                :labels="{ left: '原图', right: '结果' }"
+                :labels="{ left: t('gal.original'), right: t('gal.result') }"
               />
               <div v-else class="single-result">
                 <img :src="resultUrl" class="edit-result" alt="编辑结果" @click="openLightbox(resultUrl)" />
@@ -711,37 +714,37 @@ async function submit() {
             </template>
             <template v-else-if="compareLeft">
               <!-- 已设置原图（上传/带入），尚未生成结果：显示原图，滑块在最右 -->
-              <BeforeAfterSlider ref="sliderRef" :before="compareLeft" :labels="{ left: '原图' }" />
+              <BeforeAfterSlider ref="sliderRef" :before="compareLeft" :labels="{ left: t('gal.original') }" />
             </template>
             <template v-else-if="viewingRunning">
-              <div class="preview-placeholder">该任务生成中，完成后自动回传展示…</div>
+              <div class="preview-placeholder">{{ t('edit.runningFusion') }}</div>
             </template>
             <template v-else-if="latestTask && (latestTask.status === 'running' || latestTask.status === 'queued')">
               <div v-if="latestTask.progress?.preview_url" class="preview-live">
                 <img :src="latestTask.progress.preview_url" alt="生成中预览" />
                 <div class="preview-live-meta">
                   <span class="live-dot"></span>
-                  <span>采样 {{ latestTask.progress.step }}/{{ latestTask.progress.total }} · {{ latestTask.progress.percent }}%</span>
+                  <span>{{ t('edit.sampling') }} {{ latestTask.progress.step }}/{{ latestTask.progress.total }} · {{ latestTask.progress.percent }}%</span>
                 </div>
               </div>
               <div v-else class="preview-placeholder">
-                {{ latestTask.status === 'queued' ? '排队中，请稍候…' : '处理中，完成后自动回传展示…' }}
+                {{ latestTask.status === 'queued' ? t('edit.queuedWait') : t('edit.processing') }}
               </div>
             </template>
-            <div v-else class="preview-placeholder">上传原图，描述修改内容，结果将展示在这里</div>
+            <div v-else class="preview-placeholder">{{ t('edit.uploadOriginal') }}</div>
 
             <button
               v-if="modeRuns.length"
               type="button"
               class="nav-btn nav-prev"
-              title="上一组（←）"
+              :title="t('edit.prev')"
               @click="navHistory(-1)"
             >‹</button>
             <button
               v-if="modeRuns.length"
               type="button"
               class="nav-btn nav-next"
-              title="下一组（→）"
+              :title="t('edit.next')"
               @click="navHistory(1)"
             >›</button>
           </div>
@@ -770,7 +773,7 @@ async function submit() {
 
     <!-- 预览图点击放大（lightbox） -->
     <div v-if="lightboxUrl" class="lightbox" @click="closeLightbox">
-      <button type="button" class="lightbox-close" title="关闭" @click.stop="closeLightbox">×</button>
+      <button type="button" class="lightbox-close" :title="t('opt.close')" @click.stop="closeLightbox">×</button>
       <img :src="lightboxUrl" alt="预览放大" class="lightbox-img" @click.stop />
     </div>
   </div>

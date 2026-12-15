@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import ModelSidebar from '@/components/ModelSidebar.vue'
+import { useI18n } from '@/i18n'
 
 const route = useRoute()
+const { t } = useI18n()
 
 const subTabs = [
-  { label: '文生图', icon: '🖼', to: '/workspace/text-to-image', key: 'text-to-image' },
-  { label: '图像编辑', icon: '✂', to: '/workspace/edit', key: 'edit' },
-  { label: '图像放大', icon: '🔍', to: '/workspace/upscale', key: 'upscale' },
+  { labelKey: 'ws.image.t2i', icon: '🖼', to: '/workspace/text-to-image', key: 'text-to-image' },
+  { labelKey: 'ws.image.edit', icon: '✂', to: '/workspace/edit', key: 'edit' },
+  { labelKey: 'ws.image.upscale', icon: '🔍', to: '/workspace/upscale', key: 'upscale' },
 ]
 
 function activeKey(): string {
@@ -20,14 +22,14 @@ function activeKey(): string {
     <!-- 工作台子 tab 条 -->
     <div class="ws-tabs">
       <RouterLink
-        v-for="t in subTabs"
-        :key="t.to"
-        :to="t.to"
+        v-for="tab in subTabs"
+        :key="tab.to"
+        :to="tab.to"
         class="ws-tab"
-        :class="{ active: activeKey() === t.key }"
+        :class="{ active: activeKey() === tab.key }"
       >
-        <span class="ws-icon">{{ t.icon }}</span>
-        {{ t.label }}
+        <span class="ws-icon">{{ tab.icon }}</span>
+        {{ t(tab.labelKey) }}
       </RouterLink>
     </div>
 

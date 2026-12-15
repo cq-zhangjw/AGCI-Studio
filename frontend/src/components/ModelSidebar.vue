@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import { useModelStore } from '@/stores/model'
+import { useI18n } from '@/i18n'
 
 const store = useModelStore()
+const { t } = useI18n()
 let timer: number | undefined
 
 onMounted(() => {
@@ -85,7 +87,7 @@ function maxLatest(list: { latest: number | null }[]): number {
 <template>
   <aside class="sidebar">
     <section class="card">
-      <h3 class="sec-title">模型</h3>
+      <h3 class="sec-title">{{ t('sidebar.model') }}</h3>
       <div v-for="m in store.models" :key="m.id" class="model-row">
         <div class="model-name mono">{{ m.name }}</div>
         <span v-if="m.loaded" class="badge badge-ok">已加载</span>
@@ -94,7 +96,7 @@ function maxLatest(list: { latest: number | null }[]): number {
     </section>
 
     <section class="card">
-      <h3 class="sec-title">状态</h3>
+      <h3 class="sec-title">{{ t('sidebar.status') }}</h3>
 
       <div class="res-block">
         <div class="res-head">
@@ -104,7 +106,7 @@ function maxLatest(list: { latest: number | null }[]): number {
           <div class="gpu-bar" :style="{ width: gpuPercent() + '%' }"></div>
         </div>
         <div class="gpu-meta">
-          <span>显存 {{ fmtMb(store.gpu.used_mb) }} / {{ fmtMb(store.gpu.total_mb) }}</span>
+          <span>{{ t('sidebar.vram') }} {{ fmtMb(store.gpu.used_mb) }} / {{ fmtMb(store.gpu.total_mb) }}</span>
           <span class="mono">{{ gpuPercentText() }}</span>
         </div>
       </div>
@@ -117,14 +119,14 @@ function maxLatest(list: { latest: number | null }[]): number {
           <div class="gpu-bar" :style="{ width: cpuPercent() + '%' }"></div>
         </div>
         <div class="gpu-meta">
-          <span>占用</span>
+          <span>{{ t('sidebar.cpuUsage') }}</span>
           <span class="mono">{{ cpuPercentText() }}</span>
         </div>
       </div>
 
       <div class="res-block">
         <div class="res-head">
-          <span class="res-name">内存</span>
+          <span class="res-name">{{ t('sidebar.memName') }}</span>
         </div>
         <div class="gpu-bar-wrap">
           <div class="gpu-bar" :style="{ width: memPercent() + '%' }"></div>
@@ -137,28 +139,28 @@ function maxLatest(list: { latest: number | null }[]): number {
     </section>
 
     <section class="card">
-      <h3 class="sec-title">最近推理统计</h3>
+      <h3 class="sec-title">{{ t('sidebar.lastStats') }}</h3>
       <div class="stat-row">
-        <span>耗时</span>
+        <span>{{ t('sidebar.elapsed') }}</span>
         <span class="mono">{{ store.lastStats.elapsed_seconds != null ? store.lastStats.elapsed_seconds.toFixed(1) + 's' : '--' }}</span>
       </div>
       <div class="stat-row">
-        <span>速度</span>
+        <span>{{ t('sidebar.speed') }}</span>
         <span class="mono">{{ store.lastStats.steps_per_second != null ? store.lastStats.steps_per_second.toFixed(2) + ' steps/s' : '--' }}</span>
       </div>
       <div class="stat-row">
-        <span>模型加载</span>
+        <span>{{ t('sidebar.modelLoad') }}</span>
         <span class="mono">{{ store.lastStats.model_load_seconds != null ? store.lastStats.model_load_seconds.toFixed(1) + 's' : '--' }}</span>
       </div>
     </section>
 
     <section class="card">
-      <h3 class="sec-title">历史统计</h3>
-      <div v-if="!store.stats.length" class="stat-empty">暂无历史数据</div>
+      <h3 class="sec-title">{{ t('sidebar.history') }}</h3>
+      <div v-if="!store.stats.length" class="stat-empty">{{ t('sidebar.empty') }}</div>
       <div v-for="s in statsByModel()" :key="s.model" class="hist-block">
         <div class="hist-head">
           <span class="hist-model mono">{{ s.model }}</span>
-          <span class="hist-count">{{ s.count }} 次</span>
+          <span class="hist-count">{{ t('sidebar.count', { count: s.count }) }}</span>
         </div>
         <div class="hist-bar-wrap">
           <div
@@ -167,8 +169,8 @@ function maxLatest(list: { latest: number | null }[]): number {
           ></div>
         </div>
         <div class="hist-meta">
-          <span>最近 {{ s.latest != null ? s.latest.toFixed(1) + 's' : '--' }}</span>
-          <span>均值 {{ s.avg != null ? s.avg.toFixed(1) + 's' : '--' }}</span>
+          <span>{{ t('sidebar.latest', { val: s.latest != null ? s.latest.toFixed(1) + 's' : '--' }) }}</span>
+          <span>{{ t('sidebar.avg', { val: s.avg != null ? s.avg.toFixed(1) + 's' : '--' }) }}</span>
         </div>
       </div>
     </section>

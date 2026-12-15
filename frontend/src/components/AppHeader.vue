@@ -2,22 +2,28 @@
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useModelStore } from '@/stores/model'
+import { useI18n, type Locale } from '@/i18n'
 
 const route = useRoute()
 const store = useModelStore()
+const { t, locale, setLocale, locales } = useI18n()
 
 const tabs = [
   {
-    label: '图像创作',
+    key: 'nav.image',
     to: '/',
     match: (p: string) => p !== '/video' && !p.startsWith('/workspace/video') && p !== '/audio' && !p.startsWith('/workspace/audio'),
   },
-  { label: '视频创作', to: '/video', match: (p: string) => p === '/video' || p.startsWith('/workspace/video') },
-  { label: '音频创作', to: '/audio', match: (p: string) => p === '/audio' || p.startsWith('/workspace/audio') },
+  { key: 'nav.video', to: '/video', match: (p: string) => p === '/video' || p.startsWith('/workspace/video') },
+  { key: 'nav.audio', to: '/audio', match: (p: string) => p === '/audio' || p.startsWith('/workspace/audio') },
 ]
 
-function isActive(t: { match: (p: string) => boolean }): boolean {
-  return t.match(route.path)
+function isActive(tab: { match: (p: string) => boolean }): boolean {
+  return tab.match(route.path)
+}
+
+function onLocaleChange(e: Event) {
+  setLocale((e.target as HTMLSelectElement).value as Locale)
 }
 
 const gpuOk = computed(() => store.gpu.available === true)
@@ -44,22 +50,25 @@ onUnmounted(() => {
   <header class="header">
     <div class="logo">
       <span class="logo-mark">AI</span>
-      <span class="logo-text">AI 图像工作站</span>
+      <span class="logo-text">{{ t('app.logo') }}</span>
     </div>
     <nav class="tabs">
-      <RouterLink v-for="t in tabs" :key="t.to" :to="t.to" class="tab" :class="{ active: isActive(t) }">
-        {{ t.label }}
+      <RouterLink v-for="tab in tabs" :key="tab.to" :to="tab.to" class="tab" :class="{ active: isActive(tab) }">
+        {{ t(tab.key) }}
       </RouterLink>
     </nav>
     <div class="header-right">
-      <span class="gpu-mini gpu-status" :class="{ ok: gpuOk }" title="GPU 状态">
+      <span class="gpu-mini gpu-status" :class="{ ok: gpuOk }" :title="t('status.gpuTitle')">
         <span class="gpu-dot" />
-        {{ gpuOk ? 'GPU 就绪' : 'GPU 不可用' }}
+        {{ gpuOk ? t('status.gpuReady') : t('status.gpuOffline') }}
       </span>
-      <span class="gpu-mini sys-cpu" title="CPU 占用">CPU {{ cpuText() }}</span>
-      <span class="gpu-mini sys-mem" title="内存占用">内存 {{ memText() }}</span>
-      <span class="icon-btn aux-btn" title="设置">⚙</span>
-      <span class="icon-btn aux-btn" title="帮助">?</span>
+      <span class="gpu-mini sys-cpu" :title="t('status.cpuTitle')">{{ t('status.cpu', { val: cpuText() }) }}</span>
+      <span class="gpu-mini sys-mem" :title="t('status.memTitle')">{{ t('status.mem', { val: memText() }) }}</span>
+      <select class="lang-select" :value="locale" :title="t('lang.label')" @change="onLocaleChange">
+        <option v-for="l in locales" :key="l.value" :value="l.value">{{ l.label }}</option>
+      </select>
+      <span class="icon-btn aux-btn" :title="t('status.settings')">⚙</span>
+      <span class="icon-btn aux-btn" :title="t('status.help')">?</span>
     </div>
   </header>
 </template>
@@ -179,6 +188,23 @@ onUnmounted(() => {
 }
 .icon-btn:hover {
   background: var(--panel);
+  color: var(--text);
+}
+.lang-select {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  outline: none;
+}
+.lang-select option {
+  background: var(--bg-elev);
   color: var(--text);
 }
 

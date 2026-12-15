@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
+import { useI18n } from '@/i18n'
 
 const route = useRoute()
+const { t } = useI18n()
 
 const subTabs = [
-  { label: '文生视频', icon: '🎬', to: '/workspace/video/text-to-video', key: 'text-to-video' },
-  { label: '参考图生视频', icon: '🖼', to: '/workspace/video/image-to-video', key: 'image-to-video' },
-  { label: '动作迁移', icon: '🏃', to: '/workspace/video/motion', key: 'motion' },
-  { label: '视频超分', icon: '🔍', to: '/workspace/video/upscale', key: 'upscale' },
+  { labelKey: 'ws.video.t2v', icon: '🎬', to: '/workspace/video/text-to-video', key: 'text-to-video' },
+  { labelKey: 'ws.video.i2v', icon: '🖼', to: '/workspace/video/image-to-video', key: 'image-to-video' },
+  { labelKey: 'ws.video.motion', icon: '🏃', to: '/workspace/video/motion', key: 'motion' },
+  { labelKey: 'ws.video.upscale', icon: '🔍', to: '/workspace/video/upscale', key: 'upscale' },
 ]
 
 function activeKey(): string {
@@ -20,14 +22,14 @@ function activeKey(): string {
     <!-- 工作台子 tab 条（与图像工作台同风格） -->
     <div class="ws-tabs">
       <RouterLink
-        v-for="t in subTabs"
-        :key="t.to"
-        :to="t.to"
+        v-for="tab in subTabs"
+        :key="tab.to"
+        :to="tab.to"
         class="ws-tab"
-        :class="{ active: activeKey() === t.key }"
+        :class="{ active: activeKey() === tab.key }"
       >
-        <span class="ws-icon">{{ t.icon }}</span>
-        {{ t.label }}
+        <span class="ws-icon">{{ tab.icon }}</span>
+        {{ t(tab.labelKey) }}
       </RouterLink>
     </div>
 

@@ -7,6 +7,9 @@ import { useModelStore } from '@/stores/model'
 import { isAudioFile, isVideoFile, type OutputRun, type TaskDetail } from '@/types'
 import LogModal from '@/components/LogModal.vue'
 import ModelSelector from '@/components/ModelSelector.vue'
+import { useI18n } from '@/i18n'
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   (e: 'select', payload: { url: string; stamp: string; path: string; image: string; prompt: string; pinned: boolean; source?: string; sources?: string[]; category?: string; params?: Record<string, unknown> | null }): void
@@ -23,7 +26,7 @@ const props = withDefaults(
     /** 过滤已完成记录（如按单图/多图融合隔离）；进行中占位任务始终放行 */
     filterFn?: (run: OutputRun) => boolean
   }>(),
-  { type: '', title: '生成历史' },
+  { type: '', title: '' },
 )
 
 const runs = ref<OutputRun[]>([])
@@ -86,15 +89,15 @@ function toPlaceholder(t: TaskDetail): OutputRun {
 
 // 占位卡片状态文案 / 进度
 function phStatusText(run: OutputRun): string {
-  const t = run.task
-  if (!t) return '处理中'
-  if (t.status === 'queued') return '排队中'
-  if (t.status === 'running') {
-    const p = t.progress?.percent ?? 0
-    return p > 0 ? `生成中 ${p}%` : '生成中'
+  const task = run.task
+  if (!task) return t('gallery.status.processing')
+  if (task.status === 'queued') return t('gallery.status.queued')
+  if (task.status === 'running') {
+    const p = task.progress?.percent ?? 0
+    return p > 0 ? `${t('gallery.status.running')} ${p}%` : t('gallery.status.running')
   }
-  if (t.status === 'failed') return '失败'
-  if (t.status === 'cancelled') return '已取消'
+  if (task.status === 'failed') return t('gallery.status.failed')
+  if (task.status === 'cancelled') return t('gallery.status.cancelled')
   return '处理中'
 }
 
@@ -440,14 +443,14 @@ function instructText(run: OutputRun): string {
     <div class="hg-head">
       <div class="hg-head-row">
         <div class="hg-head-left">
-          <span class="hg-title">{{ title }}</span>
-          <span class="hg-count" :title="`共 ${baseRuns.length} 条，当前显示 ${filteredRuns.length} 条`">{{ filteredRuns.length }}</span>
+          <span class="hg-title">{{ title || t('gallery.defaultTitle') }}</span>
+          <span class="hg-count" :title="t('gallery.countTitle', { total: baseRuns.length, shown: filteredRuns.length })">{{ filteredRuns.length }}</span>
         </div>
-        <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">刷新</button>
+        <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">{{ t('gallery.refresh') }}</button>
       </div>
       <div class="hg-filters">
         <ModelSelector
-          all-label="全部模型"
+          :all-label="t('gallery.allModels')"
           :model-value="modelFilter"
           model-id=""
           class="hg-model-select"
@@ -457,12 +460,12 @@ function instructText(run: OutputRun): string {
           v-model="keyword"
           class="hg-keyword"
           type="text"
-          placeholder="搜索提示词 / 模型 / 分类"
+          :placeholder="t('gallery.searchPlaceholder')"
         />
       </div>
     </div>
 
-    <div v-if="!filteredRuns.length" class="hg-empty">暂无历史产物</div>
+    <div v-if="!filteredRuns.length" class="hg-empty">{{ t('gallery.empty') }}</div>
 
     <div v-else ref="listRef" class="hg-list" @scroll="onListScroll">
       <div v-for="run in visibleRuns" :key="run.stamp" class="hg-run">
@@ -496,7 +499,7 @@ function instructText(run: OutputRun): string {
               <button
                 v-if="run.task"
                 class="hg-op"
-                title="查看运行日志"
+                :title="t('gallery.log')"
                 @click.stop="openLog(run)"
               >
                 📋
@@ -505,16 +508,16 @@ function instructText(run: OutputRun): string {
                 v-if="!isTerminalLive(run)"
                 class="hg-op hg-cancel"
                 :disabled="busyKey === `cancel:${run.task?.id}`"
-                title="取消任务（打断推理并删除记录）"
+                :title="t('gallery.cancelTask')"
                 @click.stop="onCancelTask(run)"
               >
-                取消
+                {{ t('gallery.cancel') }}
               </button>
               <button
                 v-else
                 class="hg-op hg-del"
                 :disabled="busyKey === `cancel:${run.task?.id}`"
-                title="删除该任务记录"
+                :title="t('gallery.delRecord')"
                 @click.stop="onCancelTask(run)"
               >
                 🗑
@@ -682,27 +685,27 @@ function instructText(run: OutputRun): string {
                 class="hg-op"
                 :class="{ on: isPinned(run, i) }"
                 :disabled="busyKey === `${run.stamp}:${img}:pin`"
-                :title="isPinned(run, i) ? '取消主页展示' : '加入主页展示'"
+                :title="isPinned(run, i) ? t('gallery.pinOff') : t('gallery.pinOn')"
                 @click="togglePin(run, img, i)"
               >
                 {{ isPinned(run, i) ? '★' : '☆' }}
               </button>
-              <button v-if="props.type === 'voice-design' && isAudioFile(img)" class="hg-op" title="保存到我的音色库" @click="onSaveVoice(run, img)">💾</button>
-              <button v-if="!isVideoFile(img) && !isAudioFile(img)" class="hg-op" title="去放大" @click="goto('upscale', run, img)">🔍</button>
-              <button v-if="!isVideoFile(img) && !isAudioFile(img)" class="hg-op" title="去编辑" @click="goto('edit', run, img)">✂</button>
+              <button v-if="props.type === 'voice-design' && isAudioFile(img)" class="hg-op" :title="t('gallery.saveVoice')" @click="onSaveVoice(run, img)">💾</button>
+              <button v-if="!isVideoFile(img) && !isAudioFile(img)" class="hg-op" :title="t('gallery.gotoUpscale')" @click="goto('upscale', run, img)">🔍</button>
+              <button v-if="!isVideoFile(img) && !isAudioFile(img)" class="hg-op" :title="t('gallery.gotoEdit')" @click="goto('edit', run, img)">✂</button>
               <button
                 v-if="run.task_id || run.task"
                 class="hg-op"
-                title="查看运行日志"
+                :title="t('gallery.log')"
                 @click="openLog(run)"
               >
                 📋
               </button>
-              <button class="hg-op" title="下载" @click="onDownload(run, img)">⬇</button>
+              <button class="hg-op" :title="t('gallery.download')" @click="onDownload(run, img)">⬇</button>
               <button
                 class="hg-op hg-del"
                 :class="{ confirm: confirmDel[`${run.stamp}:${img}`] }"
-                :title="confirmDel[`${run.stamp}:${img}`] ? '再次点击确认删除' : '删除图片'"
+                :title="confirmDel[`${run.stamp}:${img}`] ? t('gallery.delConfirmTitle') : t('gallery.delImage')"
                 @click="remove(run, img)"
               >
                 {{ confirmDel[`${run.stamp}:${img}`] ? '确认?' : '🗑' }}
