@@ -1160,4 +1160,28 @@ function instructText(run: OutputRun): string {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+@media (max-width: 640px) {
+  .history-gallery {
+    height: auto;
+  }
+  .hg-list {
+    overflow: visible;
+    max-height: none;
+  }
+  .hg-filters {
+    flex-wrap: wrap;
+  }
+  .hg-model-select {
+    width: 120px;
+  }
+  .hg-item {
+    height: auto;
+    min-height: 104px;
+  }
+  .hg-thumb {
+    width: 72px;
+    height: auto;
+  }
+}
 </style>

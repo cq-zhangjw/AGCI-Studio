@@ -163,7 +163,7 @@ function activeKey(): string {
     gap: 12px;
   }
   .sidebar {
-    width: 100%;
+    display: none;
   }
   .ws-tabs {
     padding: 12px 12px 8px;

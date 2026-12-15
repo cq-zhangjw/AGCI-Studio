@@ -328,12 +328,7 @@ function maxLatest(list: { latest: number | null }[]): number {
 
 @media (max-width: 640px) {
   .sidebar {
-    width: 100%;
-    flex-shrink: 1;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    padding: 12px;
-    overflow: visible;
+    display: none;
   }
 }
 </style>
