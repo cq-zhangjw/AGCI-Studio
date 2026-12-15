@@ -52,14 +52,14 @@ onUnmounted(() => {
       </RouterLink>
     </nav>
     <div class="header-right">
-      <span class="gpu-mini" :class="{ ok: gpuOk }" title="GPU 状态">
+      <span class="gpu-mini gpu-status" :class="{ ok: gpuOk }" title="GPU 状态">
         <span class="gpu-dot" />
         {{ gpuOk ? 'GPU 就绪' : 'GPU 不可用' }}
       </span>
-      <span class="gpu-mini" title="CPU 占用">CPU {{ cpuText() }}</span>
-      <span class="gpu-mini" title="内存占用">内存 {{ memText() }}</span>
-      <span class="icon-btn" title="设置">⚙</span>
-      <span class="icon-btn" title="帮助">?</span>
+      <span class="gpu-mini sys-cpu" title="CPU 占用">CPU {{ cpuText() }}</span>
+      <span class="gpu-mini sys-mem" title="内存占用">内存 {{ memText() }}</span>
+      <span class="icon-btn aux-btn" title="设置">⚙</span>
+      <span class="icon-btn aux-btn" title="帮助">?</span>
     </div>
   </header>
 </template>
@@ -180,5 +180,30 @@ onUnmounted(() => {
 .icon-btn:hover {
   background: var(--panel);
   color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .header {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .logo-text {
+    display: none;
+  }
+  .tabs {
+    gap: 4px;
+  }
+  .tab {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .sys-cpu,
+  .sys-mem,
+  .aux-btn {
+    display: none;
+  }
+  .gpu-status {
+    padding: 3px 10px;
+  }
 }
 </style>

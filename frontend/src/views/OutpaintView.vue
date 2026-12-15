@@ -197,4 +197,24 @@ textarea {
   padding: 24px 0;
   text-align: center;
 }
+
+@media (max-width: 640px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .result-split,
+  .two-col,
+  .fields-grid {
+    grid-template-columns: 1fr;
+  }
+  .result-split,
+  .history-area {
+    height: auto;
+    min-height: 0;
+  }
+  .preview-area {
+    min-height: 280px;
+  }
+}
 </style>

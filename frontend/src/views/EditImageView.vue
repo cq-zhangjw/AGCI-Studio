@@ -1239,4 +1239,28 @@ textarea {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 }
+
+@media (max-width: 640px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .result-split,
+  .two-col,
+  .fields-grid,
+  .fusion-compare {
+    grid-template-columns: 1fr;
+  }
+  .result-split,
+  .history-area {
+    height: auto;
+    min-height: 0;
+  }
+  .preview-area {
+    min-height: 280px;
+  }
+  .fc-side {
+    min-height: 180px;
+  }
+}
 </style>

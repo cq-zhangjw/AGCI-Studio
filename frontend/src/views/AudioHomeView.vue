@@ -673,4 +673,9 @@ onMounted(load)
     grid-template-columns: repeat(2, 1fr);
   }
 }
+@media (max-width: 640px) {
+  .masonry {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

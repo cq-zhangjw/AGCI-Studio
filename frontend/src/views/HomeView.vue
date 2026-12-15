@@ -42,11 +42,18 @@ const filtered = computed(() => {
 // 懒加载窗口：初始 10 张，sentinel 进入视口追加 10 张
 const visible = computed(() => filtered.value.slice(0, renderedCount.value))
 
-// 瀑布流列数（窄屏 2 列，桌面 4 列）
-const colCount = ref(window.innerWidth < 900 ? 2 : 4)
-window.addEventListener('resize', () => {
-  colCount.value = window.innerWidth < 900 ? 2 : 4
-})
+// 瀑布流列数：手机 2 列、平板 3 列、桌面 4 列
+function resolveCols(w: number): number {
+  if (w <= 640) return 2
+  if (w <= 1024) return 3
+  return 4
+}
+const colCount = ref(resolveCols(window.innerWidth))
+function onResize() {
+  colCount.value = resolveCols(window.innerWidth)
+}
+window.addEventListener('resize', onResize)
+onUnmounted(() => window.removeEventListener('resize', onResize))
 // 贪心分列：按预估高宽比把每张图放入当前最矮列。
 // 只在插入时定列，后续永不重新分配 → 滚动追加新组时已渲染卡片位置不变（替代 CSS columns 的重排）
 const columns = computed(() => {
@@ -673,12 +680,16 @@ onUnmounted(() => {
 }
 .card-frame {
   position: relative;
+  min-width: 0;
+  background: var(--panel);
+  border-radius: 10px;
+  overflow: hidden;
 }
 .card-img {
   width: 100%;
   height: auto;
   display: block;
-  min-height: 220px;
+  object-fit: contain;
   background: var(--panel);
   border-radius: 10px;
   transition: transform 0.35s ease;
@@ -919,32 +930,41 @@ onUnmounted(() => {
 .lb-next {
   right: -64px;
 }
-@media (max-width: 1280px) {
+@media (max-width: 1024px) {
   .masonry {
-    columns: 3;
+    grid-template-columns: repeat(3, 1fr);
   }
-}
-@media (max-width: 1100px) {
   .lb-prev {
     left: -8px;
   }
   .lb-next {
     right: -8px;
   }
-  .masonry {
-    columns: 2;
-  }
 }
-@media (max-width: 720px) {
+@media (max-width: 640px) {
   .masonry {
-    columns: 1;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
   }
   .hero {
     height: auto;
-    padding: 40px 24px;
+    padding: 32px 16px;
   }
   .hero-title {
-    font-size: 32px;
+    font-size: 28px;
+  }
+  /* 触屏无 hover：操作按钮常显，降低视觉遮挡 */
+  .reuse-mini,
+  .del-mini {
+    opacity: 0.85;
+    visibility: visible;
+  }
+  .card-info {
+    padding: 10px 10px 12px;
+  }
+  .card-prompt {
+    font-size: 12px;
+    min-height: 0;
   }
 }
 </style>

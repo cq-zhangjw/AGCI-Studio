@@ -1347,4 +1347,19 @@ textarea {
   padding: 24px 0;
   text-align: center;
 }
+
+@media (max-width: 640px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .result-split {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+  .preview-area {
+    min-height: 280px;
+  }
+}
 </style>

@@ -60,6 +60,15 @@ body,
   font-size: 14px;
 }
 
+img {
+  max-width: 100%;
+  height: auto;
+}
+video {
+  max-width: 100%;
+  object-fit: contain;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

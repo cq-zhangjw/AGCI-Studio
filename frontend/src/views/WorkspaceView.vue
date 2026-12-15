@@ -109,4 +109,24 @@ function activeKey(): string {
   flex-direction: column;
   gap: 16px;
 }
+
+@media (max-width: 640px) {
+  .ws-body {
+    flex-direction: column;
+  }
+  .ws-tabs {
+    padding: 12px 12px 8px;
+    overflow-x: auto;
+    gap: 6px;
+  }
+  .ws-tab {
+    white-space: nowrap;
+    padding: 6px 13px;
+    font-size: 12.5px;
+  }
+  .ws-main {
+    padding: 12px;
+    gap: 12px;
+  }
+}
 </style>

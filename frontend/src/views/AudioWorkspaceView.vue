@@ -155,4 +155,22 @@ function activeKey(): string {
   flex-direction: column;
   gap: 16px;
 }
+
+@media (max-width: 640px) {
+  .ws-body {
+    flex-direction: column;
+    padding: 12px;
+    gap: 12px;
+  }
+  .sidebar {
+    width: 100%;
+  }
+  .ws-tabs {
+    padding: 12px 12px 8px;
+    overflow-x: auto;
+  }
+  .ws-tab {
+    white-space: nowrap;
+  }
+}
 </style>

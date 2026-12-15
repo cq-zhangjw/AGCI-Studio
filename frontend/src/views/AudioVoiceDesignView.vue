@@ -460,4 +460,24 @@ async function generate() {
   gap: 10px;
   margin-top: 4px;
 }
+
+@media (max-width: 640px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .result-split,
+  .two-col,
+  .fields-grid {
+    grid-template-columns: 1fr;
+  }
+  .result-split,
+  .history-area {
+    height: auto;
+    min-height: 0;
+  }
+  .preview-area {
+    min-height: 280px;
+  }
+}
 </style>
