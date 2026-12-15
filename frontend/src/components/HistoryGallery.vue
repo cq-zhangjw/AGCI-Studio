@@ -430,7 +430,10 @@ function instructText(run: OutputRun): string {
 <template>
   <div class="history-gallery">
     <div class="hg-head">
-      <span class="hg-title">{{ title }}</span>
+      <div class="hg-head-row">
+        <span class="hg-title">{{ title }}</span>
+        <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">刷新</button>
+      </div>
       <div class="hg-filters">
         <select v-model="modelFilter" class="hg-select" :disabled="loading">
           <option value="all">全部模型</option>
@@ -443,7 +446,6 @@ function instructText(run: OutputRun): string {
           placeholder="搜索提示词 / 模型 / 分类"
         />
       </div>
-      <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">刷新</button>
     </div>
 
     <div v-if="!filteredRuns.length" class="hg-empty">暂无历史产物</div>
@@ -711,10 +713,15 @@ function instructText(run: OutputRun): string {
 }
 .hg-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 8px;
   margin-bottom: 8px;
   flex-shrink: 0;
+}
+.hg-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .hg-title {
   font-size: 14px;
@@ -724,9 +731,6 @@ function instructText(run: OutputRun): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
-  justify-content: center;
-  margin: 0 10px;
 }
 .hg-select,
 .hg-keyword {
@@ -737,8 +741,12 @@ function instructText(run: OutputRun): string {
   font-size: 12px;
   padding: 4px 8px;
 }
+.hg-select {
+  flex: none;
+}
 .hg-keyword {
-  width: 150px;
+  flex: 1;
+  min-width: 0;
 }
 .hg-sentinel {
   height: 1px;
