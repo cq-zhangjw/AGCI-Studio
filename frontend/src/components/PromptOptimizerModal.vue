@@ -23,9 +23,9 @@ const elapsed = ref<number | null>(null)
 const modelName = ref('')
 const copied = ref(false)
 
-async function runOptimize() {
-  const text = props.modelValue.trim()
-  if (!text) return
+async function runOptimize(source?: string) {
+  const text = (source ?? props.modelValue).trim()
+  if (!text || loading.value) return
   loading.value = true
   error.value = ''
   copied.value = false
@@ -45,6 +45,11 @@ async function runOptimize() {
   } finally {
     loading.value = false
   }
+}
+
+/** 弹窗内基于左侧编辑后的原文再次优化 */
+function reOptimize() {
+  runOptimize(original.value)
 }
 
 function apply() {
@@ -70,7 +75,7 @@ async function copy() {
       class="optimize-btn"
       :disabled="disabled || loading || !modelValue.trim()"
       :title="loading ? '优化中…' : 'AI 优化提示词'"
-      @click="runOptimize"
+      @click="runOptimize()"
     >
       <span v-if="loading" class="spinner" />
       <span v-else>✨</span>
@@ -93,10 +98,24 @@ async function copy() {
           <span v-if="elapsed !== null" class="meta-time">耗时 {{ elapsed }}s</span>
         </div>
 
+        <div v-if="error" class="modal-error">{{ error }}</div>
+
         <div class="cols">
           <div class="col">
-            <label>原文</label>
-            <textarea class="orig" :value="original" readonly></textarea>
+            <div class="col-head">
+              <label>原文（可编辑）</label>
+              <button
+                class="reopt-btn"
+                :disabled="loading || !original.trim()"
+                :title="loading ? '优化中…' : '按左侧原文重新优化'"
+                @click="reOptimize"
+              >
+                <span v-if="loading" class="spinner" />
+                <span v-else>✨</span>
+                <span>优化</span>
+              </button>
+            </div>
+            <textarea v-model="original"></textarea>
           </div>
           <div class="col">
             <label>优化结果（可编辑）</label>
@@ -233,6 +252,17 @@ async function copy() {
   flex-shrink: 0;
   margin-bottom: 6px;
 }
+.col-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.col-head label {
+  margin-bottom: 0;
+}
 .col textarea {
   flex: 1;
   min-height: 0;
@@ -242,9 +272,31 @@ async function copy() {
   line-height: 1.6;
   overflow: auto;
 }
-.col .orig {
-  background: var(--bg-elev);
-  color: var(--text-dim);
+.reopt-btn {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s;
+}
+.reopt-btn:hover:not(:disabled) {
+  background: var(--primary);
+  color: #fff;
+}
+.reopt-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.modal-error {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--danger);
 }
 .modal-actions {
   display: flex;
