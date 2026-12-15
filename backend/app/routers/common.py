@@ -52,11 +52,7 @@ def _check_size(width: int, height: int) -> None:
             status_code=400,
             detail={"code": "INVALID_PARAM", "message": "宽高需在 32~4096 之间"},
         )
-    if width % 16 != 0 or height % 16 != 0:
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "INVALID_PARAM", "message": "宽高需为 16 的倍数"},
-        )
+    # 目标宽高不强制对齐 16/32：底层归一到合规生成尺寸，产出后缩回目标尺寸。
     if width * height > config.MAX_TASK_PIXELS:
         raise HTTPException(
             status_code=400,

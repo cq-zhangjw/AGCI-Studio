@@ -135,11 +135,7 @@ def submit_text_to_image(req: TextToImageRequest):
             status_code=400,
             detail={"code": "INVALID_PARAM", "message": f"生成面积 {req.width}x{req.height} 超过上限（防 OOM），请降低尺寸"},
         )
-    if req.width % 16 != 0 or req.height % 16 != 0:
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "INVALID_PARAM", "message": f"宽高需为 16 的倍数（当前 {req.width}x{req.height}）"},
-        )
+    # 目标宽高不强制对齐 16/32：底层由 plan_generation_size 归一到合规生成尺寸，产出后缩回目标尺寸。
     task = manager.submit("text-to-image", req.model_dump())
     return {"task_id": task.id, "status": task.status}
 

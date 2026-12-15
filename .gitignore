@@ -49,3 +49,6 @@ tmp_*
 *.swp
 .DS_Store
 Thumbs.db
+
+# ---- Batch run log (generated) ----
+batch_run_log.json

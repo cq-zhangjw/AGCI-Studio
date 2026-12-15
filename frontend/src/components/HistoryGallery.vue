@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, assetUrl } from '@/api/client'
 import { downloadImage } from '@/utils/download'
 import { useTaskStore } from '@/stores/task'
+import { useModelStore } from '@/stores/model'
 import { isAudioFile, isVideoFile, type OutputRun, type TaskDetail } from '@/types'
 import LogModal from '@/components/LogModal.vue'
 
@@ -42,6 +43,15 @@ function openLog(run: OutputRun) {
 }
 
 const taskStore = useTaskStore()
+const modelStore = useModelStore()
+
+// ---- 侧栏过滤：模型下拉 + 关键字 ----
+const modelFilter = ref('all')
+const keyword = ref('')
+
+// ---- 懒加载：全量拉取后分批渲染，滚动到底追加 ----
+const PAGE_SIZE = 20
+const visibleCount = ref(PAGE_SIZE)
 
 const LIVE_STATUSES = ['queued', 'running', 'failed', 'cancelled']
 
@@ -105,10 +115,30 @@ function phMeta(run: OutputRun): string {
   return model ? `${model} · 进行中` : '进行中'
 }
 
-const mergedRuns = computed<OutputRun[]>(() => [
+const baseRuns = computed<OutputRun[]>(() => [
   ...activeTasks.value.map(toPlaceholder),
   ...(props.filterFn ? runs.value.filter((r) => props.filterFn!(r)) : runs.value),
 ])
+
+function runModel(run: OutputRun): string {
+  return String(run.params?.model ?? run.task?.model ?? '').replace(/^.*[\\/]/, '')
+}
+
+// 模型下拉 + 关键字二次过滤
+const filteredRuns = computed<OutputRun[]>(() =>
+  baseRuns.value.filter((run) => {
+    if (modelFilter.value !== 'all' && runModel(run) !== modelFilter.value) return false
+    const kw = keyword.value.trim().toLowerCase()
+    if (kw) {
+      const hay = `${run.prompt} ${runModel(run)} ${run.category ?? ''}`.toLowerCase()
+      if (!hay.includes(kw)) return false
+    }
+    return true
+  }),
+)
+
+// 懒加载切片：仅渲染前 visibleCount 条
+const visibleRuns = computed<OutputRun[]>(() => filteredRuns.value.slice(0, visibleCount.value))
 
 // 进行中任务全部进入终态（完成/失败）→ 刷新已完成作品，替换占位
 // 立即刷一次 + 延迟 1.5s 兜底（等后端收编落库）
@@ -126,17 +156,52 @@ watch(
 async function load() {
   loading.value = true
   try {
-    const data = await api.outputs(30, 0, undefined, props.type || undefined)
+    const data = await api.outputs(200, 0, undefined, props.type || undefined)
     runs.value = data.runs
     emit('loaded', runs.value)
+    await nextTick()
+    bindObserver()
   } finally {
     loading.value = false
   }
 }
 
-onMounted(load)
+// 过滤条件变化 → 回到第一页
+watch([modelFilter, keyword], () => {
+  visibleCount.value = PAGE_SIZE
+})
+
+// 懒加载哨兵：进入视口即追加一批
+const sentinelRef = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | null = null
+function loadMore() {
+  if (visibleCount.value < filteredRuns.value.length) {
+    visibleCount.value += PAGE_SIZE
+  }
+}
+function bindObserver() {
+  if (!observer || !sentinelRef.value) return
+  observer.observe(sentinelRef.value)
+}
+
+onMounted(() => {
+  load()
+  if (!modelStore.models.length) modelStore.refresh().catch(() => undefined)
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) loadMore()
+    },
+    { rootMargin: '300px 0px' },
+  )
+  nextTick(bindObserver)
+})
+
+// 数据刷新 / 过滤切换后哨兵可能被重建，重新绑定观察
+watch(() => filteredRuns.value.length, () => nextTick(bindObserver))
+
 onUnmounted(() => {
   if (reloadTimer) clearTimeout(reloadTimer)
+  observer?.disconnect()
 })
 
 function isPinned(run: OutputRun, i: number): boolean {
@@ -366,13 +431,25 @@ function instructText(run: OutputRun): string {
   <div class="history-gallery">
     <div class="hg-head">
       <span class="hg-title">{{ title }}</span>
+      <div class="hg-filters">
+        <select v-model="modelFilter" class="hg-select" :disabled="loading">
+          <option value="all">全部模型</option>
+          <option v-for="m in modelStore.models" :key="m.id" :value="m.id">{{ m.name }}</option>
+        </select>
+        <input
+          v-model="keyword"
+          class="hg-keyword"
+          type="text"
+          placeholder="搜索提示词 / 模型 / 分类"
+        />
+      </div>
       <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load">刷新</button>
     </div>
 
-    <div v-if="!mergedRuns.length" class="hg-empty">暂无历史产物</div>
+    <div v-if="!filteredRuns.length" class="hg-empty">暂无历史产物</div>
 
     <div v-else class="hg-list">
-      <div v-for="run in mergedRuns" :key="run.stamp" class="hg-run">
+      <div v-for="run in visibleRuns" :key="run.stamp" class="hg-run">
         <!-- 进行中 / 失败 / 取消任务占位卡片（可选中：高亮 + 回填任务参数） -->
         <div
           v-if="isPlaceholder(run)"
@@ -618,6 +695,7 @@ function instructText(run: OutputRun): string {
           </div>
         </div>
       </div>
+      <div v-if="visibleCount < filteredRuns.length" ref="sentinelRef" class="hg-sentinel"></div>
     </div>
 
     <LogModal v-model="logVisible" :task="logTask" :task-id="logTaskId" />
@@ -641,6 +719,29 @@ function instructText(run: OutputRun): string {
 .hg-title {
   font-size: 14px;
   font-weight: 600;
+}
+.hg-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  justify-content: center;
+  margin: 0 10px;
+}
+.hg-select,
+.hg-keyword {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.hg-keyword {
+  width: 150px;
+}
+.hg-sentinel {
+  height: 1px;
 }
 .btn-sm {
   padding: 4px 10px;
