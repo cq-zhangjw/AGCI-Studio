@@ -33,6 +33,7 @@ class RandomRequest(BaseModel):
     category: str = Field("landscape")
     style: str = Field("", max_length=100)
     with_text: bool = False
+    target_model: str = Field("qwen-image-2.1")
     count: int = Field(1, ge=1, le=10)
 
 
@@ -59,11 +60,22 @@ async def random_prompt(req: RandomRequest):
             status_code=400,
             detail={"code": "INVALID_PARAM", "message": f"不支持的分类: {req.category}，可选: {CATEGORIES}"},
         )
+    if req.target_model not in _valid_targets():
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "INVALID_PARAM", "message": f"不支持的目标模型: {req.target_model}"},
+        )
+    target_model = "qwen-image-2.1" if req.target_model == "auto" else req.target_model
     llm_service.ensure_ready()
     loop = asyncio.get_running_loop()
 
     def _gen():
-        return llm_service.random_prompt(category=req.category, style=req.style, with_text=req.with_text)
+        return llm_service.random_prompt(
+            category=req.category,
+            style=req.style,
+            with_text=req.with_text,
+            target_model=target_model,
+        )
 
     items = []
     for _ in range(req.count):

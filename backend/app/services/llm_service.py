@@ -76,16 +76,20 @@ def optimize(prompt: str, target_model: str = "auto", layout: bool = False) -> d
     return out
 
 
-def random_prompt(category: str = "landscape", style: str = "", with_text: bool = False) -> dict:
-    """AI 随机生成一条创意提示词（面向每日一图）。"""
+def random_prompt(category: str = "landscape", style: str = "", with_text: bool = False, target_model: str = "qwen-image-2.1") -> dict:
+    """AI 随机生成一条适配目标模型的创意提示词（面向每日一图）。"""
     util = get_util()
-    result = util.random_generate(category=category, style=style, with_text=with_text)
+    result = util.random_generate(
+        category=category, style=style, with_text=with_text, target_model=target_model
+    )
     out = {
         "prompt": result["prompt"],
+        "negative_prompt": result.get("negative_prompt"),
+        "warnings": result.get("warnings", []),
         "elapsed_seconds": result["elapsed_seconds"],
         "category": category,
         "with_text": with_text,
-        "model": "Bonsai-2-27B-Abliterated (ninfer v3)",
+        "model": target_model,
     }
     if util.load_time_seconds is not None:
         out["model_load_seconds"] = round(util.load_time_seconds, 2)

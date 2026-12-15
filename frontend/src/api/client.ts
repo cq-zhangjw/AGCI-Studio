@@ -123,9 +123,17 @@ export const api = {
       model_load_seconds?: number
       layout?: boolean
     }>('/api/prompt/optimize', body),
-  randomPrompt: (body: { category?: string; style?: string; with_text?: boolean; count?: number }) =>
+  randomPrompt: (body: { category?: string; style?: string; with_text?: boolean; target_model?: string; count?: number }) =>
     postJSON<{
-      items: { prompt: string; elapsed_seconds: number; category: string; with_text: boolean; model: string }[]
+      items: {
+        prompt: string
+        negative_prompt: string | null
+        warnings: string[]
+        elapsed_seconds: number
+        category: string
+        with_text: boolean
+        model: string
+      }[]
     }>('/api/prompt/random', body),
   translatePrompt: (body: { prompt: string }) =>
     postJSON<{

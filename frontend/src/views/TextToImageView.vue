@@ -52,10 +52,11 @@ async function handleRandom() {
   try {
     const cats = categoryOptions.value
     const randomCat = cats.length ? cats[Math.floor(Math.random() * cats.length)].key : undefined
-    const res = await api.randomPrompt({ with_text: false, count: 1, category: randomCat })
+    const res = await api.randomPrompt({ with_text: false, count: 1, category: randomCat, target_model: model.value })
     const item = res.items?.[0]
     if (item?.prompt) {
       prompt.value = item.prompt
+      if (item.negative_prompt != null) negative.value = item.negative_prompt
       return
     }
     throw new Error('empty')

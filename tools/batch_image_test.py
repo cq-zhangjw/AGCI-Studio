@@ -95,10 +95,10 @@ def build_female_prompt(rng: random.Random) -> str:
 MIN_PROMPT_LEN = 8
 
 
-def gen_random_prompt(llm_service, retries: int = 3) -> str:
-    """调用本地 LLM 生成随机提示词；空/过短时重试，仍无效返回空串。"""
+def gen_random_prompt(llm_service, target_model: str, retries: int = 3) -> str:
+    """调用本地 LLM 生成适配目标模型的随机提示词；空/过短时重试，仍无效返回空串。"""
     for attempt in range(1, retries + 1):
-        rp = llm_service.random_prompt(style="", with_text=False)
+        rp = llm_service.random_prompt(style="", with_text=False, target_model=target_model)
         prompt = (rp.get("prompt") or "").strip()
         if len(prompt) >= MIN_PROMPT_LEN:
             return prompt
@@ -208,7 +208,7 @@ def retry_failed(seed: int = 20261215) -> None:
         if group == "female":
             prompt = build_female_prompt(rng)
         else:
-            prompt = gen_random_prompt(llm_service)
+            prompt = gen_random_prompt(llm_service, model)
         category = decide_category(prompt)
         rec["prompt"] = prompt
         rec["category"] = category
@@ -260,7 +260,7 @@ def run(female_n: int, random_n: int, seed: int = 20261214) -> None:
         if slot["group"] == "female":
             prompt = build_female_prompt(rng)
         else:
-            prompt = gen_random_prompt(llm_service)
+            prompt = gen_random_prompt(llm_service, model)
         category = decide_category(prompt)
         task_def = {
             "group": slot["group"],

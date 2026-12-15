@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import random
 import time
 import re
@@ -17,6 +18,7 @@ from typing import Optional, Union
 
 from utils import guff_util  # 用户封装：llama-cli 子进程 GGUF 推理（同包）
 from utils import paths
+from utils import prompt_adapter
 
 # target_model -> 模板偏好描述（决定优化输出风格）
 TARGET_PREFS = {
@@ -27,9 +29,20 @@ TARGET_PREFS = {
 SYSTEM_TEMPLATE = """你是专业的 AI 图像生成提示词优化器。请将用户描述直接扩写为可用于扩散模型的详细提示词并输出结果：严格保留用户核心意图与主体，补充主体外观动作、场景环境、光线氛围、构图布局、艺术风格、色彩基调、镜头语言、质感纹理等细节，输出 120-220 词的一段连贯文字，不加任何前缀。目标模型偏好：{pref}"""
 
 
-RANDOM_SYSTEM_TEMPLATE = """你是专业的 AI 图像提示词创意生成器，面向「图片展示网站」的每日一图栏目。请根据分类与约束直接生成一条全新、有创意的图像生成提示词并输出结果：分类 {category}，风格倾向 {style}；本次随机起点意象：{seed_idea}，可在此基础上延展，但不要照抄；每次生成明显不同避免套路化，可在主体、场景、光线、构图、色彩、质感上大胆组合；{text_rule}；只输出一段连贯中文描述（80-180 字），包含主体、场景、光线、构图、色彩基调与风格细节，不要输出英文译文、不要 markdown 标题、不要任何前缀或列表；若画面需要文字则明确写出文字内容并强调清晰、准确、可读。"""
+SKELETON_SYSTEM_TEMPLATE = """你是一个文生图提示词规划师。根据用户意图和随机注入的构图/光线/氛围，输出一个 JSON 对象，字段如下：
+{
+  "subject": "主体，具体明确",
+  "subject_details": "外观细节（服饰、材质、颜色、表情等）",
+  "action": "主体在做什么（可选，无则空字符串）",
+  "setting": "场景/背景",
+  "style": "艺术风格（选一种主风格，可加 1-2 个修饰）",
+  "text_to_render": "画面中需要渲染的文字内容（没有则空字符串）",
+  "text_placement": "文字位置和字体风格描述（没有则空字符串）",
+  "negative": "不想要的元素（仅当模型支持负向词时有意义，否则留空）"
+}
+只输出 JSON，不要解释，不要 markdown 代码块。"""
 
-# 随机起点意象池：每次随机组合主体 + 场景 + 光线/风格，扩大输入多样性
+# 随机起点意象池：兜底骨架与发散锚点使用
 _RANDOM_SUBJECTS = [
     "旅行的少女", "机械兽", "发光水母", "旧式飞艇", "孤独的灯塔", "千年古树",
     "拾荒机器人", "守望的猫", "纸飞机", "行吟诗人", "奔跑的猎犬", "悬浮的书斋",
@@ -42,52 +55,39 @@ _RANDOM_SCENES = [
 _RANDOM_LIGHTS = [
     "黄金时刻暖光", "霓虹辉光", "月光倾泻", "烛光摇曳", "逆光轮廓", "丁达尔光束", "冷调天光",
 ]
+_RANDOM_COMPOSITIONS = [
+    "中景，平视", "近景特写，浅景深", "低角度仰拍", "俯视视角",
+    "三分法构图，主体偏左", "框架构图，前景遮挡", "广角，环境占比大",
+]
+_RANDOM_MOODS = ["静谧", "戏剧性", "怀旧", "明亮轻快", "神秘", "孤独感"]
 
 
 def _random_seed_idea() -> str:
-    """组合一个随机起点意象，作为随机提示词的发散锚点。"""
+    """组合一个随机起点意象，作为兜底骨架的主体素材。"""
     return f"{random.choice(_RANDOM_SUBJECTS)}，身处{random.choice(_RANDOM_SCENES)}，{random.choice(_RANDOM_LIGHTS)}"
 
 
-_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
-_LATIN_RE = re.compile(r"[A-Za-z]")
-# 模型常附带的标签/分区词，命中后剥离该行前缀或整行丢弃
-_DROP_LINE_HINTS = ("midjourney", "stable diffusion", "recommended", "prompt:", "推荐用于")
-_LABEL_PREFIX_RE = re.compile(r"^[\u4e00-\u9fa5]{1,8}[:：]\s*")
+def _random_injected() -> dict:
+    """随机注入构图 / 光线 / 氛围，扩大骨架生成的多样性。"""
+    return {
+        "composition": random.choice(_RANDOM_COMPOSITIONS),
+        "lighting": random.choice(_RANDOM_LIGHTS),
+        "mood": random.choice(_RANDOM_MOODS),
+    }
 
 
-def _clean_random_prompt(raw: str) -> str:
-    """清洗随机提示词：剥 markdown/英文译文块/引导前缀，只留一段连贯中文。
-
-    模型在随机任务上倾向输出中英双语、markdown 标题与「主体/动作/环境」标签行，
-    这里按行过滤：拉丁字母明显多于中文的判为英文译文块丢弃；其余去标签前缀后拼接。
-    清洗为空时回退原始文本，避免返回空串。
-    """
-    if not raw:
-        return ""
-    text = re.sub(r"<think>[\s\S]*?</think>", "", raw)
-    kept: list[str] = []
-    for ln in text.splitlines():
-        clean = ln.strip()
-        if not clean:
-            continue
-        clean = re.sub(r"[#>*`]", "", clean).replace("**", "").strip(" -•\t")
-        if not clean or re.fullmatch(r"[-=—\s]+", clean):
-            continue
-        low = clean.lower()
-        if any(h in low for h in _DROP_LINE_HINTS):
-            continue
-        cjk = len(_CJK_RE.findall(clean))
-        latin = len(_LATIN_RE.findall(clean))
-        # 英文译文块：拉丁字母数量明显多于中文 → 丢弃
-        if latin > cjk * 1.5:
-            continue
-        if cjk == 0:
-            continue
-        clean = _LABEL_PREFIX_RE.sub("", clean)
-        kept.append(clean)
-    out = re.sub(r"\s+", " ", " ".join(kept)).strip()
-    return out or raw.strip()
+def _fallback_skeleton(style: str, seed_idea: str) -> dict:
+    """骨架解析失败时的兜底语义骨架，避免随机流程中断。"""
+    return {
+        "subject": seed_idea,
+        "subject_details": "",
+        "action": "",
+        "setting": "",
+        "style": style or "写实摄影",
+        "text_to_render": "",
+        "text_placement": "",
+        "negative": "",
+    }
 
 
 # 中文画面描述 → 英文视频/图像提示词翻译模板
@@ -276,28 +276,45 @@ class PromptOptimizer:
         category: str = "landscape",
         style: str = "",
         with_text: bool = False,
+        target_model: str = "qwen-image-2.1",
         temperature: Optional[float] = 0.9,
         max_new_tokens: Optional[int] = None,
     ) -> dict:
-        """AI 随机生成一条创意提示词（面向图片网站每日一图）。
+        """AI 随机生成一条适配目标模型的文生图提示词（面向每日一图）。
 
-        返回 {"prompt": str, "elapsed_seconds": float}
+        流程：LLM 出 JSON 语义骨架 → 按模型族适配 → 校验后处理。
+        返回 ``{"prompt", "negative_prompt", "warnings", "elapsed_seconds"}``。
         """
-        text_rule = (
-            "画面需要包含清晰可读的文字（标题或标语，如品牌名/活动名），文字内容请具体给出，并强调排版美观。"
-            if with_text
-            else "画面不要包含任何文字。"
-        )
+        injected = _random_injected()
         seed_idea = _random_seed_idea()
-        system = RANDOM_SYSTEM_TEMPLATE.format(
-            category=category, style=style or "随机探索", text_rule=text_rule, seed_idea=seed_idea
+        text_rule = (
+            "画面需要包含清晰可读的文字（标题或标语）" if with_text else "画面不要包含任何文字"
         )
-        user = f"分类：{category}；风格倾向：{style or '不限'}；随机起点意象：{seed_idea}。请生成一条每日一图提示词。"
+        user = (
+            f"用户意图：分类 {category}，风格倾向 {style or '不限'}；随机起点意象：{seed_idea}。\n"
+            f"随机注入的构图偏好：{injected['composition']}\n"
+            f"随机注入的光线偏好：{injected['lighting']}\n"
+            f"随机注入的氛围偏好：{injected['mood']}\n"
+            f"约束：{text_rule}。请生成语义骨架。"
+        )
 
         t0 = time.perf_counter()
-        result = _clean_random_prompt(self._complete(system, user, max_new_tokens, temperature))
+        raw = self._complete(SKELETON_SYSTEM_TEMPLATE, user, max_new_tokens, temperature)
+        try:
+            skeleton = prompt_adapter.parse_json_safe(raw)
+            if not isinstance(skeleton, dict):
+                raise ValueError("骨架不是 JSON 对象")
+        except (ValueError, json.JSONDecodeError):
+            skeleton = _fallback_skeleton(style, seed_idea)
+
+        adapted = prompt_adapter.build_prompt(skeleton, target_model, injected)
         elapsed = time.perf_counter() - t0
-        return {"prompt": result, "elapsed_seconds": round(elapsed, 2)}
+        return {
+            "prompt": adapted["prompt"],
+            "negative_prompt": adapted.get("negative_prompt"),
+            "warnings": adapted.get("warnings", []),
+            "elapsed_seconds": round(elapsed, 2),
+        }
 
     # ------------------------------------------------------------------ #
     def translate_to_en(

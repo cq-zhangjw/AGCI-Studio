@@ -148,7 +148,7 @@ def random_image(
             status_code=400,
             detail={"code": "INVALID_PARAM", "message": f"不支持的分类: {category}，可选: {CATEGORIES}"},
         )
-    rp = llm_service.random_prompt(category=category, style=style, with_text=with_text)
+    rp = llm_service.random_prompt(category=category, style=style, with_text=with_text, target_model=model)
     prompt = rp["prompt"]
     task = _build_task(model, prompt, width, height, seed=seed)
     result = _generate(task)
