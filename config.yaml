@@ -103,26 +103,6 @@ image:
         vae: z-image/vae/ae.safetensors
         steps: 8
         cfg: 1.0
-      # ERNIE-Image（SFT 标准版：50 步、CFG 4.0；纯文生图，无视觉塔）
-      ernie-image:
-        label: ERNIE-Image
-        diffusion: ernie-image/ernie-image-Q8_0.gguf
-        llm: ernie-image/llm/ministral-3-3b.safetensors
-        llm_vision: ""
-        vae: flux-2/vae/flux2-vae.safetensors
-        steps: 50
-        cfg: 4.0
-        sampler: euler
-      # ERNIE-Image Turbo（DMD+RL 蒸馏：8 步、CFG 1.0，负向提示不生效；复用标准版编码器与 FLUX.2 VAE）
-      ernie-image-turbo:
-        label: ERNIE-Image Turbo
-        diffusion: ernie-image-turbo/ernie-image-turbo-Q8_0.gguf
-        llm: ernie-image/llm/ministral-3-3b.safetensors
-        llm_vision: ""
-        vae: flux-2/vae/flux2-vae.safetensors
-        steps: 8
-        cfg: 1.0
-        sampler: euler
 
 # ---- 视频：H3 ncnn-vulkan CLI ----
 video:

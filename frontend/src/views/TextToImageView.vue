@@ -86,8 +86,6 @@ const MODEL_STEP_DEFAULT: Record<string, number> = {
   'qwen-image-2.1-turbo': 8,
   'flux-2-klein-9b': 4,
   'flux-3-klein': 16,
-  'ernie-image': 50,
-  'ernie-image-turbo': 8,
 }
 // 各模型默认 CFG（蒸馏模型引导已烘焙进权重，CFG=1.0，负向提示不生效）
 const MODEL_CFG_DEFAULT: Record<string, number> = {
@@ -95,8 +93,6 @@ const MODEL_CFG_DEFAULT: Record<string, number> = {
   'qwen-image-2.1-turbo': 1.0,
   'flux-2-klein-9b': 1.0,
   'flux-3-klein': 1.0,
-  'ernie-image': 4.0,
-  'ernie-image-turbo': 1.0,
 }
 
 function metaOf(id: string) {

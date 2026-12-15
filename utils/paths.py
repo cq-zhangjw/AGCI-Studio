@@ -40,8 +40,6 @@ MODEL_PROMPT_DOCS: Dict[str, str] = {
     "moss-image-sft": "moss-image.md",
     "z-image": "z-image.md",
     "z-image-turbo": "z-image.md",
-    "ernie-image": "ernie-image.md",
-    "ernie-image-turbo": "ernie-image.md",
 }
 
 # --------------------------------------------------------------------------- #
@@ -131,26 +129,6 @@ _DEFAULTS: Dict[str, Any] = {
                     "vae": "z-image/vae/ae.safetensors",
                     "steps": 8,
                     "cfg": 1.0,
-                },
-                "ernie-image": {
-                    "label": "ERNIE-Image",
-                    "diffusion": "ernie-image/ernie-image-Q8_0.gguf",
-                    "llm": "ernie-image/llm/ministral-3-3b.safetensors",
-                    "llm_vision": "",
-                    "vae": "flux-2/vae/flux2-vae.safetensors",
-                    "steps": 50,
-                    "cfg": 4.0,
-                    "sampler": "euler",
-                },
-                "ernie-image-turbo": {
-                    "label": "ERNIE-Image Turbo",
-                    "diffusion": "ernie-image-turbo/ernie-image-turbo-Q8_0.gguf",
-                    "llm": "ernie-image/llm/ministral-3-3b.safetensors",
-                    "llm_vision": "",
-                    "vae": "flux-2/vae/flux2-vae.safetensors",
-                    "steps": 8,
-                    "cfg": 1.0,
-                    "sampler": "euler",
                 },
             },
         }

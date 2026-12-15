@@ -118,7 +118,6 @@ function modelFromPath(p?: Record<string, any> | null): string | null {
   const s = raw.split(/[\\/]/).pop() ?? ''
   const m = s.toLowerCase()
   if (m.includes('moss')) return m.includes('sft') ? 'moss-image-sft' : 'moss-image-base'
-  if (m.includes('ernie')) return m.includes('turbo') ? 'ernie-image-turbo' : 'ernie-image'
   if (m.includes('z-image') || m.includes('zimage')) return m.includes('turbo') ? 'z-image-turbo' : 'z-image'
   if (m.includes('flux-3') || m.includes('flux3')) return 'flux-3-klein'
   if (m.includes('flux')) return 'flux-2-klein-9b'

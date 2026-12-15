@@ -67,8 +67,6 @@ KNOWN_MODEL_FILES: dict[str, List[str]] = {
         "z-image-turbo-Q8_0.gguf",
         "MOSS-Image-Base-Q8_0.gguf",
         "MOSS-Image-SFT-Q8_0.gguf",
-        "ernie-image-Q8_0.gguf",
-        "ernie-image-turbo-Q8_0.gguf",
     ],
     "llm": [
         "Qwen2.5-VL-7B-Instruct-UD-Q4_K_XL.gguf",

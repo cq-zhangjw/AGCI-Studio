@@ -2,7 +2,7 @@
 
 一套自托管的 AI 创作工作台：**FastAPI 后端 + Vue 3 / TypeScript 前端**。与依赖 PyTorch / Transformers / Diffusers 进程内推理的版本不同，本副本把所有推理都改走 **外部 CLI 子进程**，进程内不引入 `torch / torchvision / transformers / diffusers / accelerate / nunchaku` 等重型运行时；模型权重与 CLI 引擎可留在原位，按配置路径调用。
 
-> 本项目由原 `qwen-2.1` 工程裁剪而来：前端完全复用，视频创作、音频创作完整保留；图像创作经 sd.cpp `sd-cli.exe` 接入 **Qwen-Image-2.1（标准版 / Turbo）**、**FLUX.2 Klein 9B**、**FLUX.3 Klein**、**MOSS-Image Base / SFT**、**Z-Image / Turbo**、**ERNIE-Image / Turbo**（GGUF），其中 MOSS、Z-Image 系列仅开放文生图。
+> 本项目由原 `qwen-2.1` 工程裁剪而来：前端完全复用，视频创作、音频创作完整保留；图像创作经 sd.cpp `sd-cli.exe` 接入 **Qwen-Image-2.1（标准版 / Turbo）**、**FLUX.2 Klein 9B**、**FLUX.3 Klein**、**MOSS-Image Base / SFT**、**Z-Image / Turbo**（GGUF），其中 MOSS、Z-Image 系列仅开放文生图。
 
 ---
 
@@ -10,7 +10,7 @@
 
 | 模块 | 能力 | 推理链路（CLI 子进程） |
 | --- | --- | --- |
-| 图像 · 文生图 | 文本生成图片 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 / Turbo、FLUX.2 Klein 9B、FLUX.3 Klein、MOSS-Image Base / SFT、Z-Image / Turbo、ERNIE-Image / Turbo GGUF） |
+| 图像 · 文生图 | 文本生成图片 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 / Turbo、FLUX.2 Klein 9B、FLUX.3 Klein、MOSS-Image Base / SFT、Z-Image / Turbo GGUF） |
 | 图像 · 编辑 / 多图融合 | 自然语言编辑、多图融合 | sd.cpp `sd-cli.exe`（仅 Qwen-Image-2.1 标准、FLUX.2 Klein 9B、FLUX.3 Klein 参考图编辑；MOSS / Z-Image 不开放编辑） |
 | 图像 · 扩图 | 按比例 / 方向外扩补全 | sd.cpp `sd-cli.exe` |
 | 图像 · 超分放大 | 2x / 3x / 4x 放大 | Real-ESRGAN ncnn-vulkan `realesrgan-ncnn-vulkan.exe`（Vulkan 子进程） |
@@ -47,8 +47,6 @@
 | `moss-image-sft` | MOSS-Image SFT | 仅文生图 | 50 | 3.0 | — |
 | `z-image` | Z-Image | 仅文生图 | 25 | 3.5 | — |
 | `z-image-turbo` | Z-Image Turbo | 仅文生图（蒸馏快出图） | 8 | 1.0 | — |
-| `ernie-image` | ERNIE-Image | 仅文生图（SFT 标准版） | 50 | 4.0 | euler |
-| `ernie-image-turbo` | ERNIE-Image Turbo | 仅文生图（蒸馏快出图） | 8 | 1.0 | euler |
 
 #### 组件明细（相对 `models/image/`）
 
@@ -62,8 +60,6 @@
 | moss-image-sft | `moss-image/MOSS-Image-SFT-Q8_0.gguf` | 同上 LLM | 同上 VAE | 同上 tokenizer |
 | z-image | `z-image/z-image-Q8_0.gguf` | `z-image/llm/Qwen3-4B-Q8_0.gguf` | `z-image/vae/ae.safetensors` | — |
 | z-image-turbo | `z-image/z-image-turbo-Q8_0.gguf` | 同上 LLM | 同上 VAE | — |
-| ernie-image | `ernie-image/ernie-image-Q8_0.gguf` | `ernie-image/llm/ministral-3-3b.safetensors` | `flux-2/vae/flux2-vae.safetensors` | 无视觉塔 |
-| ernie-image-turbo | `ernie-image-turbo/ernie-image-turbo-Q8_0.gguf` | 同上 LLM | 同上 VAE | — |
 
 ### 2. 图像超分 —— Real-ESRGAN ncnn-vulkan
 

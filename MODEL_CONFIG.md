@@ -19,8 +19,6 @@
 | `moss-image-sft` | MOSS-Image SFT | 仅文生图 | 需独立 tokenizer |
 | `z-image` | Z-Image | 仅文生图 | 25 步 / CFG 3.5 |
 | `z-image-turbo` | Z-Image Turbo | 仅文生图 | 蒸馏，8 步 / CFG 1.0 |
-| `ernie-image` | ERNIE-Image | 仅文生图 | SFT 标准版，50 步 / CFG 4.0 |
-| `ernie-image-turbo` | ERNIE-Image Turbo | 仅文生图 | 蒸馏，8 步 / CFG 1.0 |
 
 > 下方各节为原始 CLI 自测命令；模型权重下载方式由使用者后续补充，不随仓库分发。
 
