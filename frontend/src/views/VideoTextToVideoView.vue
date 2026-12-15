@@ -8,6 +8,7 @@ import RatioSelector from '@/components/RatioSelector.vue'
 import HistoryGallery from '@/components/HistoryGallery.vue'
 import FieldGroup from '@/components/FieldGroup.vue'
 import Badge from '@/components/Badge.vue'
+import PromptOptimizerModal from '@/components/PromptOptimizerModal.vue'
 import type { OutputRun } from '@/types'
 
 const store = useTaskStore()
@@ -19,7 +20,6 @@ const MAX_SECONDS = 345 / FPS
 const prompt = ref('一只红色陶瓷茶壶在浅色橡木桌面上缓缓转动，日光柔和，背景干净。')
 const promptEn = ref('')
 const translating = ref(false)
-const category = ref('landscape')
 const ratio = ref('16:9')
 // 时长以「秒」为输入；帧数 = round(秒 × fps)，约束 8~345 帧
 const seconds = ref(56 / FPS)
@@ -27,22 +27,11 @@ const steps = ref(50)
 const seed = ref(Math.floor(Date.now() / 1000))
 const busy = ref(false)
 const error = ref('')
+const showAdvanced = ref(false) // 步数/种子等高级参数折叠（默认折叠）
 
 const frameCount = computed(() =>
   Math.max(8, Math.min(345, Math.round((Number(seconds.value) || 0) * FPS))),
 )
-
-const CATEGORIES = [
-  { value: 'landscape', label: '风景' },
-  { value: 'portrait', label: '人物' },
-  { value: 'animal', label: '动物' },
-  { value: 'architecture', label: '建筑' },
-  { value: 'food', label: '美食' },
-  { value: 'sci-fi', label: '科幻' },
-  { value: 'fantasy', label: '奇幻' },
-  { value: 'anime', label: '动漫' },
-  { value: '3d', label: '3D' },
-]
 
 const RATIOS = [
   { value: '16:9', label: '16:9' },
@@ -140,7 +129,6 @@ function fillParams(params?: Record<string, any> | null) {
   if (!params) return
   if (params.prompt) prompt.value = String(params.prompt)
   if (params.prompt_en) promptEn.value = String(params.prompt_en)
-  if (params.category) category.value = String(params.category)
   if (params.width && params.height) {
     const hit = Object.entries(DIMS).find(([, [w, h]]) => w === Number(params.width) && h === Number(params.height))
     if (hit) {
@@ -231,7 +219,6 @@ async function generate() {
     const res = await api.submitTextToVideo({
       prompt: prompt.value,
       prompt_en: promptEn.value,
-      category: category.value,
       width: w,
       height: h,
       frames: frameCount.value,
@@ -266,18 +253,24 @@ onMounted(() => {
       </h2>
 
       <FieldGroup title="中文描述（输入源）">
+        <div class="prompt-head">
+          <label>中文描述</label>
+          <div class="prompt-actions">
+            <button
+              class="translate-btn"
+              type="button"
+              :disabled="translating"
+              @click="translateToEn"
+            >{{ translating ? '翻译中…' : '转英文' }}</button>
+            <PromptOptimizerModal v-model="prompt" model-id="auto" :layout="false" @apply="(t: string) => (prompt = t)" />
+          </div>
+        </div>
         <div class="prompt-wrap">
           <textarea
             v-model="prompt"
             rows="4"
             placeholder="描述你想生成的画面、动作、环境与氛围（H3 会同步生成音轨，曲风/节奏可写入提示词）"
           />
-          <button
-            class="translate-btn"
-            type="button"
-            :disabled="translating"
-            @click="translateToEn"
-          >{{ translating ? '翻译中…' : '转英文' }}</button>
         </div>
       </FieldGroup>
 
@@ -287,20 +280,6 @@ onMounted(() => {
           rows="4"
           placeholder="点击中文描述右下角「转英文」自动生成；模型实际推理使用此英文提示词"
         />
-      </FieldGroup>
-
-      <FieldGroup title="作品分类（用于主页筛选）">
-        <div class="cat-btns">
-          <button
-            v-for="c in CATEGORIES"
-            :key="c.value"
-            class="cat-btn"
-            :class="{ on: category === c.value }"
-            @click="category = c.value"
-          >
-            {{ c.label }}
-          </button>
-        </div>
       </FieldGroup>
 
       <FieldGroup title="画面比例 / 自定义分辨率">
@@ -335,30 +314,39 @@ onMounted(() => {
         <div v-if="dimHint" class="dim-hint">{{ dimHint }}</div>
       </FieldGroup>
 
-      <FieldGroup title="视频参数">
-        <div class="fields-grid">
-          <div class="field seconds-field">
-            <label>时长（秒）</label>
-            <div class="seconds-row">
-              <input
-                v-model.number="seconds"
-                type="number"
-                class="sec-input mono"
-                :min="MIN_SECONDS"
-                :max="MAX_SECONDS"
-                :step="0.1"
-                placeholder="时长（秒）"
-              />
-              <span class="frame-hint">≈ {{ frameCount }} 帧 · {{ FPS }}fps</span>
-            </div>
+      <FieldGroup title="时长">
+        <div class="field seconds-field">
+          <label>时长（秒）</label>
+          <div class="seconds-row">
+            <input
+              v-model.number="seconds"
+              type="number"
+              class="sec-input mono"
+              :min="MIN_SECONDS"
+              :max="MAX_SECONDS"
+              :step="0.1"
+              placeholder="时长（秒）"
+            />
+            <span class="frame-hint">≈ {{ frameCount }} 帧 · {{ FPS }}fps</span>
           </div>
-          <ParamNumberField v-model="steps" :min="1" :max="100" :step="1" label="采样步数" />
-          <div class="seed-wrap">
-            <div class="seed-field">
-              <label>种子</label>
-              <input v-model.number="seed" class="seed-input mono" type="number" :min="0" :max="9999999999" />
+        </div>
+      </FieldGroup>
+
+      <FieldGroup title="高级参数">
+        <button class="sampling-toggle" type="button" @click="showAdvanced = !showAdvanced">
+          <span>高级参数</span>
+          <span class="sampling-chev" :class="{ open: showAdvanced }">▾</span>
+        </button>
+        <div v-show="showAdvanced" class="sampling-body">
+          <div class="fields-grid">
+            <ParamNumberField v-model="steps" :min="1" :max="100" :step="1" label="采样步数" />
+            <div class="seed-wrap">
+              <div class="seed-field">
+                <label>种子</label>
+                <input v-model.number="seed" class="seed-input mono" type="number" :min="0" :max="9999999999" />
+              </div>
+              <button class="seed-random" type="button" title="随机 6 位种子" @click="randomSeed">🎲</button>
             </div>
-            <button class="seed-random" type="button" title="随机 6 位种子" @click="randomSeed">🎲</button>
           </div>
         </div>
       </FieldGroup>
@@ -443,6 +431,20 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
 }
+.prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.prompt-head label {
+  margin-bottom: 0;
+}
+.prompt-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .prompt-wrap {
   position: relative;
 }
@@ -450,11 +452,9 @@ onMounted(() => {
   width: 100%;
 }
 .translate-btn {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  padding: 4px 10px;
-  border-radius: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: var(--bg-elev);
   color: var(--text-dim);
@@ -470,29 +470,35 @@ onMounted(() => {
   opacity: 0.6;
   cursor: not-allowed;
 }
-.cat-btns {
+.sampling-toggle {
+  width: 100%;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.cat-btn {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
   background: transparent;
+  border: none;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background 0.15s, color 0.15s;
 }
-.cat-btn:hover {
+.sampling-toggle:hover {
+  background: var(--panel);
   color: var(--text);
-  border-color: var(--glass-border);
 }
-.cat-btn.on {
-  color: #fff;
-  background: var(--gradient-brand);
-  border-color: transparent;
+.sampling-chev {
+  font-size: 11px;
+  color: var(--text-faint);
+  transition: transform 0.2s;
+}
+.sampling-chev.open {
+  transform: rotate(180deg);
+}
+.sampling-body {
+  padding: 0 14px 12px;
 }
 .custom-ratio {
   display: flex;

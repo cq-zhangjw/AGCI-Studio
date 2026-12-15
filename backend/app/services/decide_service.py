@@ -83,7 +83,7 @@ def _build_prompt(state: str, question: str, options: List[Tuple[str, str]]) -> 
 
 def classify(
     prompt: str,
-    question: str = "根据以下图像生成提示词，判断它最适合归入哪个作品分类。",
+    question: str = "根据以下作品生成提示词，判断它最适合归入哪个作品分类。",
     options: Optional[List[Tuple[str, str]]] = None,
 ) -> Dict[str, Any]:
     """对提示词做零样本分类，返回置信度最高的分类。

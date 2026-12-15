@@ -319,7 +319,7 @@ async def submit_image_to_video(
     seconds: Optional[float] = Form(None),
     steps: int = Form(50),
     seed: Optional[int] = Form(None),
-    category: str = Form("landscape"),
+    category: Optional[str] = Form(None),
 ):
     """参考图生视频（H3 fl2va，首帧 / 首尾帧）。"""
     _validate_video_size(width, height)
@@ -369,7 +369,7 @@ async def submit_video_motion(
     frames: int = Form(56),
     steps: int = Form(50),
     seed: Optional[int] = Form(None),
-    category: str = Form("landscape"),
+    category: Optional[str] = Form(None),
 ):
     """视频动作迁移（H3 ref2va + --reference-video，预留联调）。"""
     _validate_video_size(width, height)

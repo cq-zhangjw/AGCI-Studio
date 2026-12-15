@@ -35,17 +35,7 @@ const SPEAKERS = [
   { value: 'dylan', label: 'dylan（北京话）' },
 ]
 
-const CATEGORIES = [
-  { value: 'work', label: '工作' },
-  { value: 'landscape', label: '风景' },
-  { value: 'portrait', label: '人物' },
-  { value: 'food', label: '美食' },
-  { value: 'anime', label: '动漫' },
-  { value: 'design', label: '设计' },
-]
-
 const prompt = ref('你好，欢迎使用音频创作平台，这是一条文本朗读示例。')
-const category = ref('work')
 const lang = ref('chinese')
 const speaker = ref('ono_anna')
 const voiceMode = ref<'preset' | 'library'>('preset')
@@ -58,6 +48,7 @@ const repPen = ref(1.05)
 const seed = ref(Math.floor(Date.now() / 1000))
 const busy = ref(false)
 const error = ref('')
+const showSampling = ref(false) // 采样参数折叠（默认折叠）
 
 const latestTask = ref<any>(null)
 
@@ -73,7 +64,6 @@ function onHistoryLoaded(runs: OutputRun[]) {
 function fillParams(params?: Record<string, any> | null) {
   if (!params) return
   if (params.prompt) prompt.value = String(params.prompt)
-  if (params.category) category.value = String(params.category)
   if (params.lang) lang.value = String(params.lang)
   if (params.speaker) speaker.value = String(params.speaker)
   if (params.voice_id) {
@@ -127,7 +117,6 @@ async function generate() {
   try {
     const res = await api.submitTextToSpeech({
       prompt: prompt.value,
-      category: category.value,
       lang: lang.value,
       speaker: useLibrary ? null : speaker.value,
       voice_id: useLibrary ? voiceId.value : null,
@@ -196,35 +185,27 @@ async function generate() {
         </div>
       </FieldGroup>
 
-      <FieldGroup title="作品分类（用于主页筛选）">
-        <div class="cat-btns">
-          <button
-            v-for="c in CATEGORIES"
-            :key="c.value"
-            class="cat-btn"
-            :class="{ on: category === c.value }"
-            @click="category = c.value"
-          >
-            {{ c.label }}
-          </button>
-        </div>
-      </FieldGroup>
-
       <FieldGroup title="采样参数">
-        <div class="fields-grid">
-          <ParamNumberField v-model="temp" :min="0" :max="2" :step="0.1" label="温度" />
-          <div class="seed-wrap">
-            <div class="seed-field">
-              <label>种子</label>
-              <input v-model.number="seed" class="seed-input mono" type="number" :min="0" :max="9999999999" />
+        <button class="sampling-toggle" type="button" @click="showSampling = !showSampling">
+          <span>采样参数</span>
+          <span class="sampling-chev" :class="{ open: showSampling }">▾</span>
+        </button>
+        <div v-show="showSampling" class="sampling-body">
+          <div class="fields-grid">
+            <ParamNumberField v-model="temp" :min="0" :max="2" :step="0.1" label="温度" />
+            <div class="seed-wrap">
+              <div class="seed-field">
+                <label>种子</label>
+                <input v-model.number="seed" class="seed-input mono" type="number" :min="0" :max="9999999999" />
+              </div>
+              <button class="seed-random" type="button" title="随机 6 位种子" @click="randomSeed">🎲</button>
             </div>
-            <button class="seed-random" type="button" title="随机 6 位种子" @click="randomSeed">🎲</button>
+            <div class="two-col">
+              <ParamNumberField v-model="topK" :min="0" :max="100" :step="1" label="Top-K" />
+              <ParamNumberField v-model="topP" :min="0" :max="1" :step="0.05" label="Top-P" />
+            </div>
+            <ParamNumberField v-model="repPen" :min="0.5" :max="2" :step="0.05" label="重复惩罚" />
           </div>
-          <div class="two-col">
-            <ParamNumberField v-model="topK" :min="0" :max="100" :step="1" label="Top-K" />
-            <ParamNumberField v-model="topP" :min="0" :max="1" :step="0.05" label="Top-P" />
-          </div>
-          <ParamNumberField v-model="repPen" :min="0.5" :max="2" :step="0.05" label="重复惩罚" />
         </div>
       </FieldGroup>
 
@@ -303,10 +284,35 @@ async function generate() {
   background: var(--bg-elev);
   color: var(--text);
 }
-.cat-btns {
+.sampling-toggle {
+  width: 100%;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.sampling-toggle:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+.sampling-chev {
+  font-size: 11px;
+  color: var(--text-faint);
+  transition: transform 0.2s;
+}
+.sampling-chev.open {
+  transform: rotate(180deg);
+}
+.sampling-body {
+  padding: 0 14px 12px;
 }
 .cat-btn {
   padding: 6px 12px;

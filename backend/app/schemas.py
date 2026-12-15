@@ -29,9 +29,9 @@ class VideoTaskRequest(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=12000)
     prompt_en: Optional[str] = None
     model: str = Field("h3-minimax-h3")
-    category: str = Field(
-        "landscape",
-        pattern="^(landscape|portrait|animal|architecture|food|sci-fi|fantasy|retro|minimal|cyberpunk|design|work|3d|anime)$",
+    category: Optional[str] = Field(
+        None,
+        description="可选；不传或为空时由 decide 模型按提示词自动判断分类",
     )
     width: int = Field(640, ge=32, le=1280)
     height: int = Field(384, ge=32, le=1280)

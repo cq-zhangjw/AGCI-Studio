@@ -269,12 +269,14 @@ class TaskManager:
 
     # 图像类任务：收编时由 decide 模型按提示词自动分类；视频/音频沿用各自分类
     _IMAGE_TYPES = {"text-to-image", "edit", "outpaint", "upscale"}
+    _VIDEO_TYPES = {"text-to-video", "image-to-video", "video-motion"}
 
     def _resolve_category(self, task: "TaskInfo") -> str:
-        """为收编作品确定分类：图像任务优先 decide 模型判断，失败回退原分类/默认。"""
+        """为收编作品确定分类：图像/视频任务优先 decide 模型判断，失败回退原分类/默认。"""
         payload = task.payload or {}
         existing = payload.get("category")
-        if task.type not in self._IMAGE_TYPES:
+        decide_types = self._IMAGE_TYPES | self._VIDEO_TYPES
+        if task.type not in decide_types:
             return existing if categories.is_valid(existing) else categories.default_category()
         prompt = str(payload.get("prompt", "")).strip()
         if prompt:
