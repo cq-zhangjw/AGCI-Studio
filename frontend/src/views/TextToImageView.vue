@@ -46,11 +46,13 @@ const randomLoading = ref(false)
 // 分类字典来自后端 /api/categories（单一事实源 config/categories.json）
 const categoryOptions = computed(() => cachedCategories())
 
-/** 🎲 AI 随机提示词：走 qwen LLM 生成（分类感知），失败兜底本地随机 */
+/** 🎲 AI 随机提示词：走 LLM 生成（分类随机感知），失败兜底本地随机 */
 async function handleRandom() {
   randomLoading.value = true
   try {
-    const res = await api.randomPrompt({ with_text: false, count: 1 })
+    const cats = categoryOptions.value
+    const randomCat = cats.length ? cats[Math.floor(Math.random() * cats.length)].key : undefined
+    const res = await api.randomPrompt({ with_text: false, count: 1, category: randomCat })
     const item = res.items?.[0]
     if (item?.prompt) {
       prompt.value = item.prompt

@@ -11,6 +11,7 @@
 
 import json
 import os
+import random
 import re
 import subprocess
 import tempfile
@@ -67,6 +68,7 @@ def _build_cmd(
     max_token: int,
     temperature: float | None,
     vision: bool,
+    seed: int | None,
 ) -> list[str]:
     """组装单次 ninfer.exe 命令行（非流式 / 流式共用）。"""
     cmd = [
@@ -84,6 +86,9 @@ def _build_cmd(
     cmd += _NINFER_EXTRA_ARGS
     if temperature is not None:
         cmd += ["--temperature", str(temperature)]
+    # 未显式指定种子时随机一个，避免同 prompt 反复产出确定性文本
+    resolved_seed = seed if seed is not None else random.randint(0, 2**31 - 1)
+    cmd += ["--seed", str(resolved_seed)]
     return cmd
 
 
@@ -118,6 +123,7 @@ def _run_messages(
     max_token: int,
     temperature: float | None,
     vision: bool,
+    seed: int | None = None,
 ) -> subprocess.Popen:
     """落盘 messages 临时文件并启动子进程，返回已启动的 Popen 句柄。"""
     msg_file = tempfile.NamedTemporaryFile(
@@ -127,7 +133,7 @@ def _run_messages(
     msg_file.flush()
     msg_file.close()
 
-    cmd = _build_cmd(msg_file.name, max_token, temperature, vision)
+    cmd = _build_cmd(msg_file.name, max_token, temperature, vision, seed)
     proc = subprocess.Popen(
         cmd,
         cwd=str(LLAMA_CLI_PATH.parent),
@@ -164,6 +170,7 @@ def run_llama_cpp_messages(
     max_token: int = 2048,
     temperature: float | None = None,
     vision: bool = False,
+    seed: int | None = None,
 ) -> str:
     """完整 messages（OpenAI 结构，可含 text / image_url 分段）单次推理。
 
@@ -172,9 +179,10 @@ def run_llama_cpp_messages(
     :param temperature: 采样温度；不传用模型默认
     :param vision:     是否启用内嵌视觉塔（图文问答）。开启时使用模型内嵌
                        chat 模板（外部覆盖模板缺少媒体占位符会报错）
+    :param seed:       采样种子；不传则每次随机，传同值可复现结果
     :return: 正文答案文本（已剥离 <think> 段）
     """
-    proc = _run_messages(messages, max_token, temperature, vision)
+    proc = _run_messages(messages, max_token, temperature, vision, seed)
     try:
         stdout, _stderr = proc.communicate()
         return extract_ninfer_answer(stdout)
@@ -187,13 +195,14 @@ def run_llama_cpp_messages_stream(
     max_token: int = 2048,
     temperature: float | None = None,
     vision: bool = False,
+    seed: int | None = None,
 ) -> Iterator[str]:
     """流式版本：逐行读取子进程 stdout，产出正文增量片段。
 
     用法与 :func:`run_llama_cpp_messages` 一致；消费方中断迭代（关闭生成器）
     时，finally 会 terminate 残留子进程并清理临时文件。
     """
-    proc = _run_messages(messages, max_token, temperature, vision)
+    proc = _run_messages(messages, max_token, temperature, vision, seed)
     try:
         for chunk in _strip_think_stream(proc.stdout):  # type: ignore[arg-type]
             yield chunk
@@ -206,6 +215,7 @@ def run_llama_cpp(
     prompt: str = "hello",
     reasoning: bool = False,
     temperature: float | None = None,
+    seed: int | None = None,
 ) -> str:
     """单次 ninfer.exe 纯文本推理；返回正文答案文本。
 
@@ -213,10 +223,11 @@ def run_llama_cpp(
     :param prompt:    拼好的指令文本（作为 user 消息）
     :param reasoning: 兼容旧签名；ninfer 纯文本任务固定关闭思考
     :param temperature: 采样温度；不传则用模型默认值
+    :param seed:      采样种子；不传则每次随机，传同值可复现结果
     """
     messages = [{"role": "user", "content": prompt}]
     return run_llama_cpp_messages(
-        messages, max_token=max_token, temperature=temperature, vision=False
+        messages, max_token=max_token, temperature=temperature, vision=False, seed=seed
     )
 
 
