@@ -51,4 +51,4 @@ tmp_*
 Thumbs.db
 
 # ---- Batch run log (generated) ----
-batch_run_log.json
+batch_*_log.json
