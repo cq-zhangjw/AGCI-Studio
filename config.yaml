@@ -151,6 +151,11 @@ llm:
     exe: engine/ninfer.exe
     model: Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer
 
+# ---- decide：zero-shot 分类探针（CPU，按提示词判断作品分类，候选见 config/categories.json）----
+decide:
+  model_dir: models/decide/chinese-decision-2b-gguf
+  model: chinese-decision-2b-Q8_0.gguf
+
 # ---- 任务调度：重试与队列分组 ----
 task:
   # 失败重试次数（0 = 失败后不重试；此处为“额外重试”次数，不含首次执行）

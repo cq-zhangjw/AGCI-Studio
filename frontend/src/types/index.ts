@@ -174,3 +174,15 @@ export interface VoiceProfile {
   created_at: string
   preview_url?: string
 }
+
+/** 作品分类元数据（单一事实源 config/categories.json） */
+export interface CategoryMeta {
+  key: string
+  label: string
+  desc?: string
+}
+
+export interface CategoriesResponse {
+  default: string
+  categories: CategoryMeta[]
+}

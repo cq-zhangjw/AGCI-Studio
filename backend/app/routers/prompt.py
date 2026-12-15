@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from ..services import llm_service
-from utils import paths
+from utils import paths, categories
 
 router = APIRouter(prefix="/api/prompt", tags=["prompt"])
 
@@ -19,22 +19,8 @@ def _valid_targets() -> set:
     return {"auto", *paths.image_model_configs().keys()}
 
 # 内容分类（docs/14 §2，docs/20 新增 设计/工作/3D/动漫）
-CATEGORIES = [
-    "landscape",
-    "portrait",
-    "animal",
-    "architecture",
-    "food",
-    "sci-fi",
-    "fantasy",
-    "retro",
-    "minimal",
-    "cyberpunk",
-    "design",
-    "work",
-    "3d",
-    "anime",
-]
+# 合法分类集合（单一事实源 config/categories.json）
+CATEGORIES = sorted(categories.keys())
 
 
 class OptimizeRequest(BaseModel):

@@ -12,9 +12,9 @@ class TextToImageRequest(BaseModel):
         "qwen-image-2.1",
         pattern="^[a-z0-9][a-z0-9.-]*$",
     )
-    category: str = Field(
-        "landscape",
-        pattern="^(landscape|portrait|animal|architecture|food|sci-fi|fantasy|retro|minimal|cyberpunk|design|work|3d|anime)$",
+    category: Optional[str] = Field(
+        None,
+        description="可选；不传或为空时由 decide 模型按提示词自动判断分类",
     )
     width: int = Field(1024, ge=256, le=4096)
     height: int = Field(1024, ge=256, le=4096)

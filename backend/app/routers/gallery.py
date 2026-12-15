@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from .. import config
 from ..gallery_store import get_gallery_store
 from ..works_store import get_works_store
+from utils import categories
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -54,11 +55,8 @@ def unpin_image(body: dict):
     return {"ok": True, "stamp": stamp, "image": image, "pinned": False}
 
 
-# 作品分类白名单（与 prompt.py CATEGORIES 保持一致）
-_CATEGORIES = {
-    "landscape", "portrait", "animal", "architecture", "food", "sci-fi", "fantasy",
-    "retro", "minimal", "cyberpunk", "design", "work", "3d", "anime",
-}
+# 合法分类集合（单一事实源 config/categories.json）
+_CATEGORIES = categories.keys()
 
 
 @router.post("/category")

@@ -6,6 +6,7 @@ import { useReuseStore } from '@/stores/reuse'
 import { useModelStore } from '@/stores/model'
 import type { GalleryItem, TaskDetail } from '@/types'
 import { isAudioFile, isVideoFile } from '@/types'
+import { cachedCategories, labelOf, loadCategories } from '@/utils/categories'
 
 const router = useRouter()
 const reuse = useReuseStore()
@@ -19,33 +20,17 @@ const lightboxIndex = ref<number | null>(null)
 const renderedCount = ref(10) // 懒加载：当前渲染条数
 const gallerySentinel = ref<HTMLElement | null>(null)
 
-const FILTERS = [
+// 分类筛选：全部 + 后端 /api/categories 下发的分类（单一事实源 config/categories.json）
+const FILTERS = computed(() => [
   { id: 'all', label: '全部作品' },
-  { id: 'landscape', label: '风景' },
-  { id: 'portrait', label: '人物' },
-  { id: 'animal', label: '动物' },
-  { id: 'architecture', label: '建筑' },
-  { id: 'food', label: '美食' },
-  { id: 'sci-fi', label: '科幻' },
-  { id: 'fantasy', label: '奇幻' },
-  { id: 'retro', label: '复古' },
-  { id: 'minimal', label: '极简' },
-  { id: 'cyberpunk', label: '赛博朋克' },
-  { id: 'design', label: '设计' },
-  { id: 'work', label: '工作' },
-  { id: '3d', label: '3D' },
-  { id: 'anime', label: '动漫' },
-]
+  ...cachedCategories().map((c) => ({ id: c.key, label: c.label })),
+])
 
 // 模型筛选：全部 + 后端 /api/models 下发的模型
 const MODEL_FILTERS = computed(() => [
   { id: 'all', label: '全部模型' },
   ...modelStore.models.map((m) => ({ id: m.id, label: m.name })),
 ])
-
-const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
-  FILTERS.filter((f) => f.id !== 'all').map((f) => [f.id, f.label]),
-)
 
 const filtered = computed(() => {
   let list = items.value
@@ -304,6 +289,7 @@ async function ensureImages() {
 
 onMounted(() => {
   load()
+  loadCategories()
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('scroll', onScroll, { passive: true })
 })
@@ -395,7 +381,7 @@ onUnmounted(() => {
           <div class="card-info">
             <div class="card-prompt" :title="it.prompt">{{ it.prompt }}</div>
             <div class="card-meta">
-            <span v-if="it.category && CATEGORY_LABELS[it.category]" class="meta-cat">{{ CATEGORY_LABELS[it.category] }}</span>
+            <span v-if="it.category" class="meta-cat">{{ labelOf(it.category) }}</span>
             <span v-if="it.type" class="meta-tag">{{ typeLabel(it.type) }}</span>
             <span v-if="it.model" class="meta-model mono">{{ it.model }}</span>
             <span class="meta-grow"></span>

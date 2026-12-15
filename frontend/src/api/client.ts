@@ -1,6 +1,6 @@
 // API 客户端：fetch 封装 + SSE 订阅
 
-import type { ModelsResponse, OutputsResponse, StatsResponse, TaskDetail, VoiceProfile } from '@/types'
+import type { CategoriesResponse, ModelsResponse, OutputsResponse, StatsResponse, TaskDetail, VoiceProfile } from '@/types'
 
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 
@@ -46,6 +46,7 @@ export function postForm<T>(path: string, form: FormData): Promise<T> {
 export const api = {
   health: () => getJSON<{ status: string }>('/api/health'),
   models: () => getJSON<ModelsResponse>('/api/models'),
+  categories: () => getJSON<CategoriesResponse>('/api/categories'),
   stats: (limit = 50) => getJSON<StatsResponse>(`/api/models/stats?limit=${limit}`),
   outputs: (limit = 30, pinned?: 0 | 1, category?: string, type?: string) =>
     getJSON<OutputsResponse>(

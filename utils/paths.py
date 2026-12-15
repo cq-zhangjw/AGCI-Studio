@@ -179,6 +179,10 @@ _DEFAULTS: Dict[str, Any] = {
             "model": "Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer",
         },
     },
+    "decide": {
+        "model_dir": "models/decide/chinese-decision-2b-gguf",
+        "model": "chinese-decision-2b-Q8_0.gguf",
+    },
     "task": {
         "retry": {"image": 1, "audio": 1},
     },
@@ -396,6 +400,15 @@ NINFER_MODEL: Path = (
 )  # type: ignore[assignment]
 
 
+# decide · zero-shot 分类探针（CPU，读候选字母 logits + softmax）
+_decide = _CONFIG.get("decide", {})
+DECIDE_MODEL_DIR: Optional[Path] = _resolve(_decide.get("model_dir"))
+DECIDE_MODEL_FILE: Optional[Path] = _rel(DECIDE_MODEL_DIR, _decide.get("model"))
+DECIDE_CONFIG_FILE: Optional[Path] = (
+    DECIDE_MODEL_DIR / "decision_config.json" if DECIDE_MODEL_DIR else None
+)
+
+
 def health_check() -> List[Dict[str, Any]]:
     """汇总各链路 CLI 与模型文件是否存在，便于启动排查 / 健康检查。
 
@@ -435,5 +448,7 @@ def health_check() -> List[Dict[str, Any]]:
 
     _add("llm", "ninfer cli", "exe", NINFER_EXE)
     _add("llm", "ninfer model", "model", NINFER_MODEL)
+
+    _add("decide", "decision model", "model", DECIDE_MODEL_FILE)
 
     return items

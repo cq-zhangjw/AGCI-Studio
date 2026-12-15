@@ -9,7 +9,7 @@ import uuid
 from typing import Any, Callable, Dict, Optional
 
 from .schemas import TaskDetail, TaskProgress
-from utils import paths
+from utils import paths, categories
 
 
 def _now() -> str:
@@ -267,6 +267,26 @@ class TaskManager:
         except Exception as exc:  # noqa: BLE001
             print(f"[works] migrate_legacy failed: {exc}")
 
+    # 图像类任务：收编时由 decide 模型按提示词自动分类；视频/音频沿用各自分类
+    _IMAGE_TYPES = {"text-to-image", "edit", "outpaint", "upscale"}
+
+    def _resolve_category(self, task: "TaskInfo") -> str:
+        """为收编作品确定分类：图像任务优先 decide 模型判断，失败回退原分类/默认。"""
+        payload = task.payload or {}
+        existing = payload.get("category")
+        if task.type not in self._IMAGE_TYPES:
+            return existing if categories.is_valid(existing) else categories.default_category()
+        prompt = str(payload.get("prompt", "")).strip()
+        if prompt:
+            try:
+                from .services import decide_service
+
+                result = decide_service.classify(prompt)
+                return result["key"]
+            except Exception as exc:  # noqa: BLE001 —— 分类失败不阻断收编
+                print(f"[works] decide 分类失败，回退默认分类: {exc}")
+        return existing if categories.is_valid(existing) else categories.default_category()
+
     def _ingest_works(self, task: "TaskInfo") -> None:
         """任务成功后：产物收编进 db 作品库（图片复制到 db/images + works 记录）。"""
         import re
@@ -285,16 +305,18 @@ class TaskManager:
                 images.append(s.rstrip("/").rsplit("/", 1)[-1])
             if not stamp or not images:
                 return
+            params = {
+                **dict(task.payload),
+                "elapsed_seconds": task.elapsed_seconds,
+                "steps_per_second": task.steps_per_second,
+                "model_load_seconds": task.model_load_seconds,
+                "category": self._resolve_category(task),
+            }
             get_works_store().ingest_batch(
                 stamp=stamp,
                 images=images,
                 prompt=str(task.payload.get("prompt", ""))[:2000],
-                params={
-                    **dict(task.payload),
-                    "elapsed_seconds": task.elapsed_seconds,
-                    "steps_per_second": task.steps_per_second,
-                    "model_load_seconds": task.model_load_seconds,
-                },
+                params=params,
                 type_=task.type,
                 model=str(task.payload.get("model", "")),
                 # 新生成默认不加入主页（收编但不 pin；主页 = pinned_only），质量合格由用户手动收录

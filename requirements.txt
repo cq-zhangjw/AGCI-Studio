@@ -1,24 +1,13 @@
-# agci-studio 后端依赖（Python 3.12）
-#
-# 设计目标：推理全部走外部 CLI 子进程（sd.cpp / h3-ncnn-vulkan / qwentts.cpp / ninfer），
-# 进程内不依赖 torch / torchvision / transformers / diffusers / accelerate / nunchaku 等重型运行时。
-
-# ---- Web 框架 ----
+# Python 3.12
+--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
 fastapi>=0.156
 uvicorn[standard]>=0.54
 pydantic>=2.14
-python-multipart>=0.0.9  # multipart 表单（图片/音频上传）
+python-multipart>=0.0.9
 sse-starlette>=3.5
-pyyaml>=6.0  # config.yaml 路径配置解析
-
-# ---- 图像处理 ----
+pyyaml>=6.0
 pillow>=13.0
-
-# ---- 系统状态监控（CPU / 内存；GPU 显存走 nvidia-smi 子进程）----
 psutil>=7.0
-
-# ---- 本地文件型存储（任务记录 / 作品库 / 音色库）----
 moofile>=1.3
-
-# ---- 开发 / 测试 ----
 pytest>=9.0
+llama-cpp-python==0.3.36

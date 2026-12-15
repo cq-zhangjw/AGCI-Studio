@@ -25,18 +25,15 @@ from sse_starlette.sse import EventSourceResponse
 from .. import config
 from ..services import llm_service, qwen_service, vlm_service
 from ..task_manager import TaskInfo
-from utils import paths
+from utils import paths, categories
 
 router = APIRouter(tags=["common"])
 
 _STAMP_RE = re.compile(r"(\d{8}_\d{6})")
 _MAX_SIDE = 4096
 
-# 与 routers/prompt.py 保持一致的内容分类
-CATEGORIES = [
-    "landscape", "portrait", "animal", "architecture", "food", "sci-fi",
-    "fantasy", "retro", "minimal", "cyberpunk", "design", "work", "3d", "anime",
-]
+# 合法分类集合（单一事实源 config/categories.json；供本模块校验复用）
+CATEGORIES = sorted(categories.keys())
 
 
 # --------------------------------------------------------------------------- #
@@ -126,6 +123,13 @@ def ai_image(
 
 
 # --------------------------------------------------------------------------- #
+# 1.5 分类字典（前端展示 / 下拉 / 主页筛选依据，单一事实源 config/categories.json）
+# --------------------------------------------------------------------------- #
+@router.get("/api/categories")
+def list_categories():
+    return {"default": categories.default_category(), "categories": categories.list_meta()}
+
+
 # 2. 随机提示词生成（GET）
 # --------------------------------------------------------------------------- #
 @router.get("/api/common/random_image")

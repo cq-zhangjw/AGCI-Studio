@@ -15,6 +15,7 @@ import PromptTagModal from '@/components/PromptTagModal.vue'
 import FieldGroup from '@/components/FieldGroup.vue'
 import Badge from '@/components/Badge.vue'
 import { generateRandomPrompt } from '@/utils/randomPrompt'
+import { cachedCategories, labelOf, loadCategories } from '@/utils/categories'
 import type { OutputRun } from '@/types'
 
 const store = useTaskStore()
@@ -25,7 +26,6 @@ const modelStore = useModelStore()
 const prompt = ref('夏日冰饮节海报：夏日冰饮节主标题、冰爽一夏副标题、冰饮与水果元素、渐变蓝橙背景、商业促销设计')
 const negative = ref('blurry, low quality, watermark, text artifacts')
 const model = ref('qwen-image-2.1')
-const category = ref('landscape')
 const ratio = ref('16:9')
 const steps = ref(20)
 const showSampling = ref(false) // 采样参数折叠（默认折叠，普通用户不关心）
@@ -43,29 +43,14 @@ const error = ref('')
 const tagOpen = ref(false)
 const randomLoading = ref(false)
 
-// 内容分类（与后端白名单一致，docs/14 §2，docs/20 新增 设计/工作/3D/动漫）
-const CATEGORIES = [
-  { value: 'landscape', label: '风景' },
-  { value: 'portrait', label: '人物' },
-  { value: 'animal', label: '动物' },
-  { value: 'architecture', label: '建筑' },
-  { value: 'food', label: '美食' },
-  { value: 'sci-fi', label: '科幻' },
-  { value: 'fantasy', label: '奇幻' },
-  { value: 'retro', label: '复古' },
-  { value: 'minimal', label: '极简' },
-  { value: 'cyberpunk', label: '赛博朋克' },
-  { value: 'design', label: '设计' },
-  { value: 'work', label: '工作' },
-  { value: '3d', label: '3D' },
-  { value: 'anime', label: '动漫' },
-]
+// 分类字典来自后端 /api/categories（单一事实源 config/categories.json）
+const categoryOptions = computed(() => cachedCategories())
 
 /** 🎲 AI 随机提示词：走 qwen LLM 生成（分类感知），失败兜底本地随机 */
 async function handleRandom() {
   randomLoading.value = true
   try {
-    const res = await api.randomPrompt({ category: category.value, with_text: false, count: 1 })
+    const res = await api.randomPrompt({ with_text: false, count: 1 })
     const item = res.items?.[0]
     if (item?.prompt) {
       prompt.value = item.prompt
@@ -353,10 +338,7 @@ const curCategory = computed(() => {
   if (run?.category) return run.category
   return p.category ?? ''
 })
-const curCategoryLabel = computed(() => {
-  const c = curCategory.value
-  return (CATEGORIES.find((x) => x.value === c)?.label ?? c) || '未分类'
-})
+const curCategoryLabel = computed(() => labelOf(curCategory.value, '未分类'))
 function onCatDocClick() {
   catOpen.value = false
 }
@@ -422,6 +404,7 @@ function applyReuse() {
 onMounted(() => {
   applyReuse()
   modelStore.refresh()
+  loadCategories()
   window.addEventListener('keydown', onPreviewKeydown)
   document.addEventListener('click', onCatDocClick)
 })
@@ -505,7 +488,6 @@ async function generate() {
       prompt: prompt.value,
       negative_prompt: negative.value || undefined,
       model: model.value,
-      category: category.value,
       width: w,
       height: h,
       num_inference_steps: steps.value,
@@ -552,20 +534,6 @@ async function generate() {
 
         <label>负面提示词</label>
         <input v-model="negative" placeholder="不想要的内容（可选）" />
-      </FieldGroup>
-
-      <FieldGroup title="作品分类（用于主页筛选）">
-        <div class="cat-btns">
-          <button
-            v-for="c in CATEGORIES"
-            :key="c.value"
-            class="cat-btn"
-            :class="{ on: category === c.value }"
-            @click="category = c.value"
-          >
-            {{ c.label }}
-          </button>
-        </div>
       </FieldGroup>
 
       <PromptTagModal v-model="tagOpen" :model-id="model" @apply="(t: string) => (prompt = t)" />
@@ -684,12 +652,12 @@ async function generate() {
                 </button>
                 <div v-if="catOpen" class="cat-menu">
                   <button
-                    v-for="c in CATEGORIES"
-                    :key="c.value"
+                    v-for="c in categoryOptions"
+                    :key="c.key"
                     type="button"
                     class="cat-menu-item"
-                    :class="{ on: c.value === curCategory }"
-                    @click.stop="setPreviewCategory(c.value)"
+                    :class="{ on: c.key === curCategory }"
+                    @click.stop="setPreviewCategory(c.key)"
                   >
                     {{ c.label }}
                   </button>

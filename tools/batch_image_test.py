@@ -14,7 +14,7 @@
     - 尺寸三选一：1920×1080 / 1024×1024 / 1080×1920
     - 模型从已配置且权重齐全的图像模型中随机
     - 女性组固定「年轻漂亮、纤瘦、胸部丰满的亚洲女性」，多维度词库组合差异化
-    - 随机组由本地 LLM 按随机分类生成提示词，标签即所选分类
+    - 提示词由本地 LLM 生成，作品分类由 decide 模型按提示词判断（置信度最高项）
     - 日志落盘 batch_run_log.json，失败不中断，单张超时兜底
 """
 
@@ -32,16 +32,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.app import config  # noqa: E402
-from utils import paths  # noqa: E402
+from backend.app.services import decide_service  # noqa: E402
+from utils import categories, paths  # noqa: E402
 
 BASE_URL = "http://127.0.0.1:8000"
 LOG_FILE = PROJECT_ROOT / "batch_run_log.json"
 
 SIZE_POOL = [(1920, 1080), (1024, 1024), (1080, 1920)]
-CATEGORY_POOL = [
-    "landscape", "portrait", "animal", "architecture", "food", "sci-fi",
-    "fantasy", "retro", "minimal", "cyberpunk", "design", "work", "3d", "anime",
-]
 
 # ---- 女性组多维度词库（保证 100 条组合差异化，避免提示词雷同）----
 FEMALE_BASE = "一位年轻漂亮、纤瘦、胸部丰满的亚洲女性"
@@ -98,16 +95,25 @@ def build_female_prompt(rng: random.Random) -> str:
 MIN_PROMPT_LEN = 8
 
 
-def gen_random_prompt(category: str, llm_service, retries: int = 3) -> str:
+def gen_random_prompt(llm_service, retries: int = 3) -> str:
     """调用本地 LLM 生成随机提示词；空/过短时重试，仍无效返回空串。"""
     for attempt in range(1, retries + 1):
-        rp = llm_service.random_prompt(category=category, style="", with_text=False)
+        rp = llm_service.random_prompt(style="", with_text=False)
         prompt = (rp.get("prompt") or "").strip()
         if len(prompt) >= MIN_PROMPT_LEN:
             return prompt
         print(f"  [prompt] 第 {attempt}/{retries} 次返回空/过短，重试…", flush=True)
         time.sleep(2)
     return ""
+
+
+def decide_category(prompt: str) -> str:
+    """用 decide 模型按提示词判断分类；失败回退默认分类。"""
+    try:
+        return decide_service.classify(prompt)["key"]
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [decide] 分类失败，回退默认: {exc}", flush=True)
+        return categories.default_category()
 
 
 def http_post(path: str, body: dict) -> dict:
@@ -197,14 +203,15 @@ def retry_failed(seed: int = 20261215) -> None:
     for n, idx in enumerate(targets, 1):
         rec = items[idx]
         group = rec.get("group", "random")
-        category = rec["category"]
         model = rec["model"]
         w, h = rec["width"], rec["height"]
         if group == "female":
             prompt = build_female_prompt(rng)
         else:
-            prompt = gen_random_prompt(category, llm_service)
+            prompt = gen_random_prompt(llm_service)
+        category = decide_category(prompt)
         rec["prompt"] = prompt
+        rec["category"] = category
         body = {"prompt": prompt, "model": model, "category": category, "width": w, "height": h}
         print(f"[retry {n}/{len(targets)}] #{idx + 1} {group} {category} "
               f"{w}x{h} {model}", flush=True)
@@ -251,11 +258,10 @@ def run(female_n: int, random_n: int, seed: int = 20261214) -> None:
         w, h = _pick(rng, SIZE_POOL)
         model = _pick(rng, models)
         if slot["group"] == "female":
-            category = "portrait"
             prompt = build_female_prompt(rng)
         else:
-            category = _pick(rng, CATEGORY_POOL)
-            prompt = gen_random_prompt(category, llm_service)
+            prompt = gen_random_prompt(llm_service)
+        category = decide_category(prompt)
         task_def = {
             "group": slot["group"],
             "category": category,
