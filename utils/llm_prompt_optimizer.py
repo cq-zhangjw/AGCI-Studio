@@ -90,6 +90,25 @@ def _fallback_skeleton(style: str, seed_idea: str) -> dict:
     }
 
 
+_PUNCT_RE = re.compile(r"[\s，。、；：？！“”\"'（）()\[\]【】.,;:!?\-—_/\\]+")
+
+
+def _normalize_text(text: str) -> str:
+    """去除空白与标点，用于复述比对。"""
+    return _PUNCT_RE.sub("", text or "")
+
+
+def _is_repeat(original: str, optimized: str) -> bool:
+    """判定优化结果是否基本复述原文：原文被完整包含，或扩写长度明显不足。"""
+    a = _normalize_text(original)
+    b = _normalize_text(optimized)
+    if not a or not b:
+        return False
+    if a in b and len(b) < len(a) * 1.3:
+        return True
+    return len(b) < len(a) * 1.15
+
+
 # 中文画面描述 → 英文视频/图像提示词翻译模板
 TRANSLATE_SYSTEM_TEMPLATE = (
     "你是专业的英文视频提示词撰写助手。任务：把用户给出的中文画面描述，翻译成自然、准确的英文提示词，"
@@ -253,6 +272,9 @@ class PromptOptimizer:
 
         t0 = time.perf_counter()
         result = self._complete(system, prompt, max_new_tokens, temperature)
+        if not layout and _is_repeat(prompt, result):
+            # 模型偶发复述原文：提高温度重试一次，增加发散
+            result = self._complete(system, prompt, max_new_tokens, 0.9)
         elapsed = time.perf_counter() - t0
         if layout:
             try:
