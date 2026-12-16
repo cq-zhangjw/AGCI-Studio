@@ -433,7 +433,7 @@ async function onHistorySelect(p: { url: string; stamp: string; image: string; p
     }
   }
   try {
-    const data = await api.tasks(50)
+    const data = await api.tasks(200)
     const t = data.tasks.find(
       (x) => x.id === p.stamp.replace(/^task:/, '') || x.outputs?.some((o) => String(o).includes(p.stamp)),
     )

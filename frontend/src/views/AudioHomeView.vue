@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, assetUrl } from '@/api/client'
@@ -63,7 +63,7 @@ function imgNameOf(it: GalleryItem): string {
 async function load() {
   loading.value = true
   try {
-    const out = await api.outputs(100, 1, activeFilter.value === 'all' ? undefined : activeFilter.value, AUDIO_TYPES)
+    const out = await api.outputs(500, 1, activeFilter.value === 'all' ? undefined : activeFilter.value, AUDIO_TYPES)
     const list: GalleryItem[] = []
     for (const run of out.runs) {
       for (const img of run.images) {

@@ -123,7 +123,7 @@ function modelFromPath(p?: Record<string, any> | null): string | null {
 async function load() {
   loading.value = true
   try {
-    const [outData, taskData] = await Promise.allSettled([api.outputs(200, 1), api.tasks(50)])
+    const [outData, taskData] = await Promise.allSettled([api.outputs(1000, 1), api.tasks(300)])
     const taskMap = new Map<string, TaskDetail>()
     if (taskData.status === 'fulfilled') {
       for (const t of taskData.value.tasks) {

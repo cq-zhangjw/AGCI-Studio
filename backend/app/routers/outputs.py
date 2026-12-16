@@ -62,7 +62,7 @@ def _parse_prompt_file(prompt_file: Path) -> tuple[str, dict | None]:
 
 @router.get("")
 def list_outputs(
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(50, ge=1, le=1000),
     pinned: int = Query(0, ge=0, le=1),
     category: Optional[str] = Query(None),
     type: Optional[str] = Query(None),
@@ -85,7 +85,7 @@ def list_outputs(
     # 注意：这里不能在 DB 层做 pinned_only 过滤。未收录（pinned=False）的批次若被过滤掉，
     # 其 stamp 不会登记进 seen_stamps，遗留 outputs 分支就会把它当作“未收编目录”按默认收录语义重新捞上主页。
     # 因此先取全部已收编记录并登记 stamp，是否展示交给下方内存里的 pins 过滤。
-    for rec in ws.list_records(500, pinned_only=False):
+    for rec in ws.list_records(1000, pinned_only=False):
         stamp = str(rec.get("stamp", ""))
         if not stamp:
             continue

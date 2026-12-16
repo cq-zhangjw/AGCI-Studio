@@ -40,7 +40,7 @@ export const useTaskStore = defineStore('task', {
   },
   actions: {
     /** 拉取任务历史（后端已含 moofile 恢复的记录），按创建时间倒序 */
-    async loadHistory(limit = 30) {
+    async loadHistory(limit = 200) {
       try {
         const data = await api.tasks(limit)
         const newIds: string[] = []

@@ -500,7 +500,7 @@ async def submit_novel_dub():
 
 # ---------------- 查询 / SSE ----------------
 @router.get("")
-def list_tasks(limit: int = Query(20, ge=1, le=100)):
+def list_tasks(limit: int = Query(20, ge=1, le=500)):
     tasks = manager.list_recent(limit)
     result = []
     for t in tasks:

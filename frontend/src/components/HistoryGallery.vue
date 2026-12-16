@@ -160,7 +160,7 @@ watch(
 async function load() {
   loading.value = true
   try {
-    const data = await api.outputs(200, 0, undefined, props.type || undefined)
+    const data = await api.outputs(1000, 0, undefined, props.type || undefined)
     runs.value = data.runs
     emit('loaded', runs.value)
     await nextTick()
