@@ -58,6 +58,32 @@ function Assert-NativeExit([string]$Step) {
     if ($LASTEXITCODE -ne 0) { Fail "$Step 失败（exit=$LASTEXITCODE）" }
 }
 
+# 执行原生命令：直接用 .NET Process 收集 stdout/stderr，绕开 PowerShell 错误流，
+# 避免 pip/npm 的 stderr 提示（notice、警告）被误判为终止错误；仅按退出码判定成败。
+function Run-Native([string]$Step, [string]$FilePath, [string]$Arguments) {
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $FilePath
+    $psi.Arguments = $Arguments
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+
+    $p = [System.Diagnostics.Process]::Start($psi)
+    # 异步读 stderr、同步读 stdout，避免任一缓冲写满导致死锁；不订阅事件以兼容 PowerShell。
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $outText = $p.StandardOutput.ReadToEnd()
+    $errText = $errTask.GetAwaiter().GetResult()
+    $p.WaitForExit()
+
+    if ($outText) { Write-Host $outText }
+    if ($p.ExitCode -ne 0) {
+        if ($errText) { Write-Host $errText }
+        Fail "$Step 失败（exit=$($p.ExitCode)）"
+    }
+    return $p.ExitCode
+}
+
 # 定位 .NET SDK：优先用户目录的 .NET 10，其次全局 dotnet。
 function Resolve-Dotnet {
     $local = Join-Path $env:USERPROFILE ".dotnet10\dotnet.exe"
@@ -83,15 +109,15 @@ Write-Host "[package] dotnet: $Dotnet"
 # 1. Python 依赖（requirements.txt）
 # --------------------------------------------------------------------------- #
 Write-Host "`n[package] ==> 安装/校验 Python 依赖" -ForegroundColor Cyan
-& $Py -m pip install -r (Join-Path $Root "requirements.txt")
-Assert-NativeExit "pip install -r requirements.txt"
+$reqReq = Join-Path $Root "requirements.txt"
+Run-Native "pip install -r requirements.txt" $Py "-m pip install -r `"$reqReq`""
 
 # PyInstaller 为构建工具，不进入 requirements.txt；缺失则补装。
 & $Py -m PyInstaller --version 2>$null
-if ($LASTEXITCODE -ne 0) {
+$pyiCode = $LASTEXITCODE
+if ($pyiCode -ne 0) {
     Write-Host "[package] 安装 PyInstaller（构建工具）"
-    & $Py -m pip install pyinstaller
-    Assert-NativeExit "pip install pyinstaller"
+    $null = Run-Native "pip install pyinstaller" $Py "-m pip install pyinstaller"
 }
 
 # --------------------------------------------------------------------------- #
@@ -100,12 +126,11 @@ if ($LASTEXITCODE -ne 0) {
 if (-not $SkipFrontend) {
     Write-Host "`n[package] ==> 构建前端 dist" -ForegroundColor Cyan
     Push-Location $Frontend
+    $cmd = $env:ComSpec
     if (-not (Test-Path (Join-Path $Frontend "node_modules"))) {
-        npm install
-        Assert-NativeExit "npm install"
+        $null = Run-Native "npm install" $cmd "/c npm install"
     }
-    npm run build
-    Assert-NativeExit "npm run build"
+    $null = Run-Native "npm run build" $cmd "/c npm run build"
     Pop-Location
 } else {
     Write-Host "`n[package] ==> 跳过前端构建" -ForegroundColor Yellow
@@ -116,11 +141,10 @@ if (-not $SkipFrontend) {
 # --------------------------------------------------------------------------- #
 if (-not $SkipBackend) {
     Write-Host "`n[package] ==> 打包后端 api-run.exe" -ForegroundColor Cyan
-    & $Py -m PyInstaller (Join-Path $Root "tools\api-run.spec") `
-        --noconfirm --clean `
-        --distpath (Join-Path $Root "build\backend-dist") `
-        --workpath $BuildWork
-    Assert-NativeExit "PyInstaller 打包后端"
+    $spec = Join-Path $Root "tools\api-run.spec"
+    $dist = Join-Path $Root "build\backend-dist"
+    $null = Run-Native "PyInstaller 打包后端" $Py `
+        "-m PyInstaller `"$spec`" --noconfirm --clean --distpath `"$dist`" --workpath `"$BuildWork`""
 } else {
     Write-Host "`n[package] ==> 跳过后端打包" -ForegroundColor Yellow
 }
@@ -135,10 +159,9 @@ if (-not (Test-Path (Join-Path $BackendDist "api-run.exe"))) {
 if (-not $SkipLauncher) {
     Write-Host "`n[package] ==> 发布 launcher（self-contained=$SelfContained, rid=$RuntimeId）" -ForegroundColor Cyan
     $selfContainedFlag = if ($SelfContained) { "true" } else { "false" }
-    & $Dotnet publish (Join-Path $Root "launcher\AgciLauncher.csproj") `
-        -c Release -r $RuntimeId --self-contained $selfContainedFlag `
-        -o $LauncherDist
-    Assert-NativeExit "dotnet publish launcher"
+    $csproj = Join-Path $Root "launcher\AgciLauncher.csproj"
+    $null = Run-Native "dotnet publish launcher" $Dotnet `
+        "publish `"$csproj`" -c Release -r $RuntimeId --self-contained $selfContainedFlag -o `"$LauncherDist`""
 } else {
     Write-Host "`n[package] ==> 跳过 launcher 发布" -ForegroundColor Yellow
 }
