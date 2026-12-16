@@ -1,21 +1,20 @@
 """一键环境配置服务。
 
-按「安装分组」检查 CLI 引擎与模型权重是否就位；缺失时经 modelscope 命令
-从统一下载仓库补齐（仓库目录结构与本地 ``cli/``、``models/`` 一致）。
+按「安装分组」检查 CLI 引擎与模型权重是否就位；缺失时经 ``modelscope-hub``
+Python SDK 在进程内从统一下载仓库补齐（仓库目录结构与本地 ``cli/``、
+``models/`` 一致），不依赖系统 PATH 上的外部 modelscope 命令。
 
 分组来源：
   - 图像模型：key = 模型 ID，共享 sd.cpp CLI，模型为该模型各 GGUF/组件；
   - video / audio / upscale / llm：各自的 CLI 目录 + 模型目录；
   - decide：分类探针模型（无外部 CLI）。
 
-安装为内存态后台任务：单线程串行执行子进程，逐行回流日志；不进入推理任务队列。
+安装为内存态后台任务：单线程串行执行下载，逐行回流日志；不进入推理任务队列。
 """
 
 from __future__ import annotations
 
 import datetime
-import shutil
-import subprocess
 import threading
 import uuid
 from pathlib import Path
@@ -25,6 +24,9 @@ from .. import config
 from utils import paths
 
 PROJECT_ROOT = config.PROJECT_ROOT
+
+# 复用的 HubApi 实例（下载由安装任务单并发执行，无需再加锁）
+_api: Optional[Any] = None
 
 # 内存态安装任务注册表（install_id -> 记录）
 _installs: Dict[str, Dict[str, Any]] = {}
@@ -47,8 +49,8 @@ def _exists(p: Optional[Path]) -> bool:
     return bool(p and p.exists())
 
 
-def _entry(local: Path) -> Dict[str, str]:
-    return {"local": local, "repo": _rel_to_root(local)}
+def _entry(local: Path, is_dir: bool = False) -> Dict[str, Any]:
+    return {"local": local, "repo": _rel_to_root(local), "is_dir": is_dir}
 
 
 def _build_groups() -> Dict[str, Dict[str, Any]]:
@@ -67,11 +69,11 @@ def _build_groups() -> Dict[str, Dict[str, Any]]:
                 repo = f"models/image/{rel}"
             except ValueError:
                 repo = _rel_to_root(m)
-            model_entries.append({"local": m, "repo": repo})
+            model_entries.append({"local": m, "repo": repo, "is_dir": False})
         groups[mid] = {
             "label": paths.image_model_meta(mid)["label"],
             "kind": "image",
-            "cli": [_entry(sd_cli)],
+            "cli": [_entry(sd_cli, is_dir=True)],
             "models": model_entries,
         }
 
@@ -79,42 +81,42 @@ def _build_groups() -> Dict[str, Dict[str, Any]]:
     groups["video"] = {
         "label": "H3 视频",
         "kind": "video",
-        "cli": [_entry(paths.H3_EXE.parent)],
-        "models": [_entry(paths.H3_MODEL_DIR)],
+        "cli": [_entry(paths.H3_EXE.parent, is_dir=True)],
+        "models": [_entry(paths.H3_MODEL_DIR, is_dir=True)],
     }
 
     # 音频 TTS
     groups["audio"] = {
         "label": "Qwen3-TTS",
         "kind": "audio",
-        "cli": [_entry(paths.TTS_ROOT)],
-        "models": [_entry(paths.TTS_MODEL_DIR)],
+        "cli": [_entry(paths.TTS_ROOT, is_dir=True)],
+        "models": [_entry(paths.TTS_MODEL_DIR, is_dir=True)],
     }
 
     # 超分 Real-ESRGAN
     groups["upscale"] = {
         "label": "Real-ESRGAN",
         "kind": "upscale",
-        "cli": [_entry(paths.REALESRGAN_EXE.parent)],
-        "models": [_entry(paths.REALESRGAN_MODEL_DIR)],
+        "cli": [_entry(paths.REALESRGAN_EXE.parent, is_dir=True)],
+        "models": [_entry(paths.REALESRGAN_MODEL_DIR, is_dir=True)],
     }
 
-    # 共通 LLM ninfer（engine 目录含 exe 与依赖 dll）
+    # 共通 LLM ninfer（engine 目录含 exe 与依赖 dll；模型为单个 .ninfer 文件）
     groups["llm"] = {
         "label": "ninfer LLM",
         "kind": "llm",
-        "cli": [_entry(paths.NINFER_EXE.parent)],
-        "models": [_entry(paths.NINFER_MODEL)],
+        "cli": [_entry(paths.NINFER_EXE.parent, is_dir=True)],
+        "models": [_entry(paths.NINFER_MODEL, is_dir=False)],
     }
 
-    # decide 分类探针（无外部 CLI）
+    # decide 分类探针（无外部 CLI，均为单文件）
     groups["decide"] = {
         "label": "分类探针",
         "kind": "decide",
         "cli": [],
         "models": [
-            {"local": paths.DECIDE_MODEL_FILE, "repo": _rel_to_root(paths.DECIDE_MODEL_FILE)},
-            {"local": paths.DECIDE_CONFIG_FILE, "repo": _rel_to_root(paths.DECIDE_CONFIG_FILE)},
+            {"local": paths.DECIDE_MODEL_FILE, "repo": _rel_to_root(paths.DECIDE_MODEL_FILE), "is_dir": False},
+            {"local": paths.DECIDE_CONFIG_FILE, "repo": _rel_to_root(paths.DECIDE_CONFIG_FILE), "is_dir": False},
         ],
     }
 
@@ -155,35 +157,50 @@ def status_all() -> List[Dict[str, Any]]:
     return [check(k) for k in _build_groups()]
 
 
-def _resolve_modelscope() -> List[str]:
-    """解析 modelscope 可执行命令；PATH 未找到时抛明确错误。"""
-    for name in ("modelscope", "modelscope.exe"):
-        exe = shutil.which(name)
-        if exe:
-            return [exe]
-    raise RuntimeError("未找到 modelscope 命令，请先安装 modelscope（pip install modelscope）并加入 PATH")
+def _get_api():
+    """懒加载并复用 HubApi 实例；依赖缺失时给出明确错误。"""
+    global _api
+    if _api is None:
+        try:
+            from modelscope_hub.api import HubApi
+        except ImportError as exc:
+            raise RuntimeError("缺少下载组件 modelscope-hub，请先安装依赖（pip install modelscope-hub）") from exc
+        _api = HubApi()
+    return _api
 
 
-def _run_download(entry: Dict[str, str], log) -> int:
-    """执行一次 modelscope 下载，逐行回流日志；返回退出码。"""
-    exe = _resolve_modelscope()
-    local_rel = _rel_to_root(entry["local"])
-    cmd = exe + ["download", paths.SETUP_REPO, entry["repo"], "--local_dir", local_rel]
-    log(f"$ {' '.join(cmd)}")
-    proc = subprocess.Popen(
-        cmd,
-        cwd=str(PROJECT_ROOT),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="ignore",
-        bufsize=1,
-    )
-    for line in proc.stdout:
-        log(line.rstrip())
-    proc.wait()
-    return proc.returncode
+def _progress_callback_cls(log):
+    """按文件实例化的进度回调：单个文件下载完成时回灌一行日志。"""
+    from modelscope_hub.api import ProgressCallback
+
+    class _Callback(ProgressCallback):
+        def end(self) -> None:
+            size = self.file_size or 0
+            log(f"[file] {self.filename} ({size} bytes)")
+
+    return _Callback
+
+
+def _run_download(entry: Dict[str, Any], log) -> None:
+    """经 modelscope-hub SDK 下载单个条目；目录条目拉取整棵子树。
+
+    ``local_dir`` 取项目根，由 ``allow_patterns`` 限定仓库子树，落盘时保留
+    仓库内相对路径，与本地 ``cli/``、``models/`` 布局对齐。
+    """
+    repo = entry["repo"]
+    patterns = [f"{repo}/*"] if entry.get("is_dir") else [repo]
+    log(f"$ modelscope download {paths.SETUP_REPO} {repo}{'/' if entry.get('is_dir') else ''}")
+    try:
+        _get_api().download_repo(
+            repo_id=paths.SETUP_REPO,
+            repo_type="model",
+            local_dir=PROJECT_ROOT,
+            allow_patterns=patterns,
+            progress_callbacks=[_progress_callback_cls(log)],
+            max_workers=4,
+        )
+    except Exception as exc:  # noqa: BLE001 —— 统一回灌为失败并保留原始信息
+        raise RuntimeError(f"下载失败: {repo}（{exc}）") from exc
 
 
 def _append_log(rec: Dict[str, Any], line: str) -> None:
@@ -206,9 +223,7 @@ def _run(install_id: str, key: str) -> None:
                 if _exists(c["local"]):
                     _append_log(rec, f"[skip] CLI 已存在: {_rel_to_root(c['local'])}")
                     continue
-                rc = _run_download(c, lambda ln: _append_log(rec, ln))
-                if rc != 0:
-                    raise RuntimeError(f"CLI 下载失败（退出码 {rc}）: {c['repo']}")
+                _run_download(c, lambda ln: _append_log(rec, ln))
 
         # 阶段 2：补齐模型权重
         rec["stage"] = "model"
@@ -216,9 +231,7 @@ def _run(install_id: str, key: str) -> None:
             if _exists(m["local"]):
                 _append_log(rec, f"[skip] 模型已存在: {_rel_to_root(m['local'])}")
                 continue
-            rc = _run_download(m, lambda ln: _append_log(rec, ln))
-            if rc != 0:
-                raise RuntimeError(f"模型下载失败（退出码 {rc}）: {m['repo']}")
+            _run_download(m, lambda ln: _append_log(rec, ln))
 
         rec["status"] = "succeeded"
         _append_log(rec, "[done] 配置完成")

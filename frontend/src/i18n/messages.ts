@@ -336,7 +336,7 @@ const zh: Messages = {
   'setup.status.failed': '配置失败',
   'setup.close': '关闭',
   'setup.starting': '正在启动配置…',
-  'setup.pathHint': '若下载失败，请确认已安装 modelscope 并加入系统 PATH',
+  'setup.pathHint': '下载由内置组件完成，无需单独安装命令行工具；失败多为网络或仓库文件缺失。',
 }
 
 const en: Messages = {
@@ -655,7 +655,7 @@ const en: Messages = {
   'setup.status.failed': 'Failed',
   'setup.close': 'Close',
   'setup.starting': 'Starting setup…',
-  'setup.pathHint': 'If download fails, make sure modelscope is installed and on PATH',
+  'setup.pathHint': 'Downloads use the built-in component; no CLI install needed. Failure usually means a network issue or a missing repo file.',
 }
 
 const ja: Messages = {
@@ -956,7 +956,7 @@ const ja: Messages = {
   'setup.status.failed': '失敗',
   'setup.close': '閉じる',
   'setup.starting': 'セットアップを開始…',
-  'setup.pathHint': 'ダウンロード失敗時は modelscope をインストールし PATH を通してください',
+  'setup.pathHint': 'ダウンロードは内蔵コンポーネントで行い、別途 CLI をインストールする必要はありません。失敗時はネットワークまたはリポジトリファイル欠損が原因です。',
 }
 
 export const messages: Record<'zh' | 'en' | 'ja', Messages> = { zh, en, ja }
