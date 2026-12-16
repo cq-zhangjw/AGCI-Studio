@@ -41,7 +41,7 @@ class RealESRGANUtil:
         self.output_root = Path(output_root)
         self.exe = Path(paths.REALESRGAN_EXE)
         if sys.platform.startswith("linux"):
-            self.exe = self.model_dir / "realesrgan-ncnn-vulkan"
+            self.exe = _REPO_ROOT / "cli" / "realesrgan" / "realesrgan-ncnn-vulkan"
         if not self.exe.exists():
             raise FileNotFoundError(f"realesrgan-ncnn-vulkan 不存在: {self.exe}")
         # 可选日志回调：回灌 CLI 输出到任务运行日志（service 层注入）
@@ -118,6 +118,7 @@ class RealESRGANUtil:
 
         cmd = [
             str(self.exe),
+            "-m", str(self.model_dir),
             "-i", str(in_path),
             "-o", str(out_path),
             "-n", _MODEL,

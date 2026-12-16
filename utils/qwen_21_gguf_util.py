@@ -47,7 +47,7 @@ class QwenImage21Util(SdCppUtil):
 
     Args（GGUF 专属）:
         diffusion_model / llm / llm_vision / vae: 覆盖默认 GGUF 组件路径
-        cli_path: sd-cli.exe 路径（默认 sd_cpp/bin/sd-cli.exe）
+        cli_path: sd-cli.exe 路径（默认 cli/sd_cpp/bin/sd-cli.exe）
         device / cpu_offload: 推理设备与显存策略
         default_steps: 默认采样步数（Qwen-Image-2.1 建议 20~35）
         default_cfg_scale: 默认 CFG（Qwen-Image-2.1 标准版建议 2.5；6.0 过拟合）

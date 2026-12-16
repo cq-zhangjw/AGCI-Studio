@@ -22,7 +22,7 @@ import httpx
 
 BASE = "http://127.0.0.1:8000"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-REF_WAV = Path(r"E:\my_projects\local-acp-agent\models\qwen3-tts\ref.wav")
+REF_WAV = PROJECT_ROOT / "models" / "audio" / "qwen3-tts" / "ref.wav"
 RESULTS_DIR = PROJECT_ROOT / "tests" / "results"
 AUDIO_EXTS = {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
 

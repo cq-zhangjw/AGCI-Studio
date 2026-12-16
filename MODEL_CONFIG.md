@@ -4,7 +4,7 @@
 ## 配置约定
 
 - 配置入口：`config.yaml` → `image.sd-cli`；`model_dir: models/image`，下列命令中的组件路径均相对该目录书写。
-- CLI 引擎：`sd_cpp/bin/sd-cli.exe`。
+- CLI 引擎：`cli/sd_cpp/bin/sd-cli.exe`。
 - 封装层参数与 `sd-cli.exe --help` 等价：尺寸 `-W/--width`、`-H/--height`，种子 `--seed/-s`，引导 `--cfg-scale`，采样 `--sampling-method`，flow `--flow-shift`，sigmas `--sigmas`，视觉塔 `--llm_vision`，tokenizer `--tokenizer`。
 
 ## 已集成模型

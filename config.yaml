@@ -18,7 +18,7 @@
 # ---- 图像：stable-diffusion.cpp CLI（sd-cli.exe）----
 image:
   sd-cli:
-    exe: sd_cpp/bin/sd-cli.exe
+    exe: cli/sd_cpp/bin/sd-cli.exe
     # 模型根目录（单一目录；各模型组件均相对此目录书写子路径）
     model_dir: models/image
     # 安全边界：参考图/生成目标长边超过该值时，先等比缩小到边界内再送入模型，
@@ -107,9 +107,9 @@ image:
 # ---- 视频：H3 ncnn-vulkan CLI ----
 video:
   h3:
-    exe: E:/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan.exe
-    # 模型根目录（单一目录）
-    model_dir: E:/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan-20261201-windows/models/h3
+    exe: cli/h3/h3-ncnn-vulkan.exe
+    # 模型根目录（单一目录；模型按原始发行版子目录结构放置，见 models/video/h3/README.md）
+    model_dir: models/video/h3
     model_config:
       # 当前内置 H3 模型；model_dir 相对上方 model_dir 解析（. 表示模型根目录本身）
       h3-minimax:
@@ -118,10 +118,10 @@ video:
 # ---- 音频：Qwen3-TTS qwentts.cpp CLI ----
 audio:
   tts:
-    exe: D:/Program Files/qwentts-cpp-win64/qwen-tts.exe
+    exe: cli/qwentts-cpp-win64/qwen-tts.exe
     # 子进程工作目录（依赖同目录 dll 时需要，CLI 专属，不属模型配置）
-    root: D:/Program Files/qwentts-cpp-win64
-    model_dir: E:/my_projects/local-acp-agent/models/qwen3-tts
+    root: cli/qwentts-cpp-win64
+    model_dir: models/audio/qwen3-tts
     model_config:
       preset:
         model: qwen-talker-1.7b-customvoice-Q8_0.gguf
@@ -136,8 +136,8 @@ audio:
 # ---- 图像超分：Real-ESRGAN ncnn-vulkan CLI ----
 upscale:
   realesrgan:
-    exe: models/realesrgan/realesrgan-ncnn-vulkan.exe
-    # 模型根目录（引擎 exe 与 ncnn 模型 .param/.bin 同目录）
+    exe: cli/realesrgan/realesrgan-ncnn-vulkan.exe
+    # 模型根目录（ncnn 模型 .param/.bin 平铺于此；CLI exe 已分离到 cli/realesrgan/）
     model_dir: models/realesrgan
     model_config:
       realesrgan-x4plus:
@@ -147,9 +147,11 @@ upscale:
 # ---- 共通 LLM：ninfer CLI（提示词优化 / 随机提示词 / 中译英）----
 llm:
   ninfer:
-    dir: E:/ninfer-ampere-ternary
+    # 引擎根目录（exe 相对此目录；engine/ 下为 ninfer.exe 及依赖 dll）
+    dir: cli/ninfer
     exe: engine/ninfer.exe
-    model: Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer
+    # 模型文件：绝对路径原样使用；相对路径相对项目根解析
+    model: models/llm/Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer
 
 # ---- decide：zero-shot 分类探针（CPU，按提示词判断作品分类，候选见 config/categories.json）----
 decide:

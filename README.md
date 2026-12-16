@@ -1,6 +1,6 @@
 # agci-studio
 
-一套自托管的 AI 创作工作台：**FastAPI 后端 + Vue 3 / TypeScript 前端**。与依赖 PyTorch / Transformers / Diffusers 进程内推理的版本不同，本副本把所有推理都改走 **外部 CLI 子进程**，进程内不引入 `torch / torchvision / transformers / diffusers / accelerate / nunchaku` 等重型运行时；模型权重与 CLI 引擎可留在原位，按配置路径调用。
+一套自托管的 AI 创作工作台：**FastAPI 后端 + Vue 3 / TypeScript 前端**。与依赖 PyTorch / Transformers / Diffusers 进程内推理的版本不同，本副本把所有推理都改走 **外部 CLI 子进程**，进程内不引入 `torch / torchvision / transformers / diffusers / accelerate / nunchaku` 等重型运行时；CLI 引擎统一归集到 `cli/`，模型权重统一归集到 `models/`，按 `config.yaml` 路径调用。
 
 > 本项目由原 `qwen-2.1` 工程裁剪而来：前端完全复用，视频创作、音频创作完整保留；图像创作经 sd.cpp `sd-cli.exe` 接入 **Qwen-Image-2.1（标准版 / Turbo）**、**FLUX.2 Klein 9B**、**FLUX.3 Klein**、**MOSS-Image Base / SFT**、**Z-Image / Turbo**（GGUF），其中 MOSS、Z-Image 系列仅开放文生图。
 
@@ -33,7 +33,7 @@
 
 ### 1. 图像 —— sd.cpp `sd-cli.exe` GGUF 模型
 
-模型根目录 `models/image/`（`config.yaml` 的 `image.sd-cli.model_dir`），下表组件路径均相对该目录书写；CLI 引擎为 stable-diffusion.cpp 预编译版，二进制位于 `sd_cpp/bin/`（`sd-cli.exe` + `ggml*.dll`）。
+模型根目录 `models/image/`（`config.yaml` 的 `image.sd-cli.model_dir`），下表组件路径均相对该目录书写；CLI 引擎为 stable-diffusion.cpp 预编译版，二进制位于 `cli/sd_cpp/bin/`（`sd-cli.exe` + `ggml*.dll`）。
 
 #### 模型一览
 
@@ -63,7 +63,7 @@
 
 ### 2. 图像超分 —— Real-ESRGAN ncnn-vulkan
 
-CLI 引擎 `models/realesrgan/realesrgan-ncnn-vulkan.exe`（Vulkan 子进程），ncnn 模型 `.param` / `.bin` 位于 `models/realesrgan/`：
+CLI 引擎 `cli/realesrgan/realesrgan-ncnn-vulkan.exe`（Vulkan 子进程），ncnn 模型 `.param` / `.bin` 位于 `models/realesrgan/`（引擎与模型已分离）：
 
 | 模型 | 模型基名 | 说明 |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ CLI 引擎 `models/realesrgan/realesrgan-ncnn-vulkan.exe`（Vulkan 子进程）�
 
 ### 3. 视频 —— H3 ncnn-vulkan
 
-CLI 引擎与模型保留原位，路径见 `config.yaml` 的 `video.h3`；t2va（文生视频）/ fl2va（图生视频）/ ref2va（动作迁移）共用同一模型目录。
+CLI 引擎位于 `cli/h3/`，模型目录为 `models/video/h3/`（模型按原始发行版子目录结构放置，见 `models/video/h3/README.md`）；t2va（文生视频）/ fl2va（图生视频）/ ref2va（动作迁移）共用同一模型目录。
 
 | 模型 | 说明 |
 | --- | --- |
@@ -93,9 +93,9 @@ CLI 引擎 `qwen-tts.exe`（子进程，不驻留显存），模型根目录见 
 
 | 项 | 值 |
 | --- | --- |
-| CLI 目录 | `E:/ninfer-ampere-ternary` |
+| CLI 目录 | `cli/ninfer`（`engine/` 下为 `ninfer.exe` 及依赖 dll） |
 | 可执行文件 | `engine/ninfer.exe` |
-| 模型 | `Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer` |
+| 模型 | `models/llm/Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer` |
 
 ### 配置示例
 
@@ -104,29 +104,29 @@ CLI 引擎 `qwen-tts.exe`（子进程，不驻留显存），模型根目录见 
 ```yaml
 image:
   sd-cli:
-    exe: sd_cpp/bin/sd-cli.exe
+    exe: cli/sd_cpp/bin/sd-cli.exe
     model_dir: models/image
     ref_max_side: 1280   # 参考图安全边界：长边超过则等比缩小后再编辑，完成后超分缩回原尺寸
     model_config:
       # ... 各图像模型逐模型独立配置（diffusion / llm / llm_vision / vae / tokenizer / steps / cfg ...）
 video:
   h3:
-    exe: E:/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan.exe
-    model_dir: E:/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan-20261201-windows/models/h3
+    exe: cli/h3/h3-ncnn-vulkan.exe
+    model_dir: models/video/h3
 audio:
   tts:
-    exe: D:/Program Files/qwentts-cpp-win64/qwen-tts.exe
-    root: D:/Program Files/qwentts-cpp-win64
-    model_dir: E:/my_projects/local-acp-agent/models/qwen3-tts
+    exe: cli/qwentts-cpp-win64/qwen-tts.exe
+    root: cli/qwentts-cpp-win64
+    model_dir: models/audio/qwen3-tts
 upscale:
   realesrgan:
-    exe: models/realesrgan/realesrgan-ncnn-vulkan.exe
+    exe: cli/realesrgan/realesrgan-ncnn-vulkan.exe
     model_dir: models/realesrgan
 llm:
   ninfer:
-    dir: E:/ninfer-ampere-ternary
+    dir: cli/ninfer
     exe: engine/ninfer.exe
-    model: Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer
+    model: models/llm/Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer
 ```
 
 **排查缺失模型**：运行脚本逐项检查 CLI 与模型是否就位，缺失项会明确列出路径：

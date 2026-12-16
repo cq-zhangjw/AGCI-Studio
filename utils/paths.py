@@ -61,7 +61,7 @@ MODEL_PROMPT_DOCS: Dict[str, str] = {
 _DEFAULTS: Dict[str, Any] = {
     "image": {
         "sd-cli": {
-            "exe": "sd_cpp/bin/sd-cli.exe",
+            "exe": "cli/sd_cpp/bin/sd-cli.exe",
             "model_dir": "models/image",
             "ref_max_side": 1280,
             "model_config": {
@@ -148,8 +148,8 @@ _DEFAULTS: Dict[str, Any] = {
     },
     "video": {
         "h3": {
-            "exe": r"E:/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan.exe",
-            "model_dir": r"E:/h3-ncnn-vulkan-20261201-windows/h3-ncnn-vulkan-20261201-windows/models/h3",
+            "exe": "cli/h3/h3-ncnn-vulkan.exe",
+            "model_dir": "models/video/h3",
             "model_config": {
                 "h3-minimax": {"model_dir": "."},
             },
@@ -157,9 +157,9 @@ _DEFAULTS: Dict[str, Any] = {
     },
     "audio": {
         "tts": {
-            "exe": r"D:/Program Files/qwentts-cpp-win64/qwen-tts.exe",
-            "root": r"D:/Program Files/qwentts-cpp-win64",
-            "model_dir": r"E:/my_projects/local-acp-agent/models/qwen3-tts",
+            "exe": "cli/qwentts-cpp-win64/qwen-tts.exe",
+            "root": "cli/qwentts-cpp-win64",
+            "model_dir": "models/audio/qwen3-tts",
             "model_config": {
                 "preset": {
                     "model": "qwen-talker-1.7b-customvoice-Q8_0.gguf",
@@ -178,7 +178,7 @@ _DEFAULTS: Dict[str, Any] = {
     },
     "upscale": {
         "realesrgan": {
-            "exe": "models/realesrgan/realesrgan-ncnn-vulkan.exe",
+            "exe": "cli/realesrgan/realesrgan-ncnn-vulkan.exe",
             "model_dir": "models/realesrgan",
             "model_config": {
                 "realesrgan-x4plus": {"model": "realesrgan-x4plus"},
@@ -187,9 +187,9 @@ _DEFAULTS: Dict[str, Any] = {
     },
     "llm": {
         "ninfer": {
-            "dir": r"E:/ninfer-ampere-ternary",
+            "dir": "cli/ninfer",
             "exe": "engine/ninfer.exe",
-            "model": "Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer",
+            "model": "models/llm/Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer",
         },
     },
     "decide": {
@@ -406,11 +406,8 @@ _ninfer = _cli("llm", "ninfer")
 NINFER_DIR: Path = _resolve(_ninfer.get("dir"))  # type: ignore[assignment]
 NINFER_EXE: Path = NINFER_DIR / _ninfer["exe"] if _ninfer.get("exe") else NINFER_DIR
 _ninfer_model = _ninfer.get("model")
-NINFER_MODEL: Path = (
-    _resolve(_ninfer_model)  # 绝对路径原样使用
-    if _ninfer_model and Path(_ninfer_model).is_absolute()
-    else NINFER_DIR / _ninfer_model  # 文件名拼到引擎目录
-)  # type: ignore[assignment]
+# 模型文件：绝对路径原样使用；相对路径相对项目根解析（与其他模型口径一致）
+NINFER_MODEL: Optional[Path] = _resolve(_ninfer_model)  # type: ignore[assignment]
 
 
 # decide · zero-shot 分类探针（CPU，读候选字母 logits + softmax）

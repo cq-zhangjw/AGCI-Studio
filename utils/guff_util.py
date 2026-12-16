@@ -1,7 +1,7 @@
 """NInfer v3 子进程推理封装（纯文本 LLM：提示词优化 / 随机提示词 / 中译英）。
 
-引擎与模型均留在原位 E:\\ninfer-ampere-ternary，不复制进项目；CLI 路径与模型
-路径常量保持在本文件顶部（与旧 llama.cpp 封装同一位置）。
+引擎与模型已归集到项目内：CLI 位于 cli/ninfer/engine/，模型位于 models/llm/；
+路径常量来自 utils/paths.py（与旧 llama.cpp 封装同一位置）。
 
 - 单次推理：每次调用起独立 ninfer.exe 子进程，不驻留显存；
 - 规避 Windows argv 中文编码：messages 以 UTF-8 临时文件经 --messages 传入；

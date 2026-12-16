@@ -126,7 +126,7 @@ class SdCppUtil:
             llm: 文本编码器 GGUF 路径（Qwen-Image 系需 Qwen3-VL，FLUX 系需 Qwen3-4B）
             llm_vision: 视觉塔 mmproj（编辑/多图参考必需；纯文本编码器可省略）
             vae: VAE safetensors 路径（必须与主模型 latent 通道配套）
-            cli_path: sd-cli.exe 路径；None 时默认 sd_cpp/bin/sd-cli.exe
+            cli_path: sd-cli.exe 路径；None 时默认 cli/sd_cpp/bin/sd-cli.exe
             device: "cuda" 或 "cpu"（cuda 自动 fit，20G 显存下 Q8 可全载）
             cpu_offload: 是否加 --offload-to-cpu（显存紧张时使用）
             default_steps: 默认采样步数
