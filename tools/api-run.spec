@@ -8,7 +8,7 @@
 
 import os
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_submodules, collect_all
 
 SPEC_DIR = os.path.dirname(os.path.abspath(SPEC))
 ROOT = os.path.abspath(os.path.join(SPEC_DIR, ".."))
@@ -27,12 +27,22 @@ hiddenimports = [
 ]
 hiddenimports += collect_submodules("app")
 hiddenimports += collect_submodules("utils")
+# 一键配置下载组件：进程内调用，子模块与原生/证书数据一并收集
+hiddenimports += collect_submodules("modelscope_hub")
+
+extra_binaries = []
+extra_datas = []
+for _pkg in ("modelscope_hub", "cryptography", "cffi", "certifi"):
+    _bin, _dat, _hid = collect_all(_pkg)
+    extra_binaries += _bin
+    extra_datas += _dat
+    hiddenimports += _hid
 
 a = Analysis(
     [os.path.join(ROOT, "backend", "run.py")],
     pathex=[ROOT],
-    binaries=[],
-    datas=[],
+    binaries=extra_binaries,
+    datas=extra_datas,
     hiddenimports=hiddenimports,
     hookspath=[],
     runtime_hooks=[],

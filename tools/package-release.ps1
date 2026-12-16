@@ -60,7 +60,7 @@ function Assert-NativeExit([string]$Step) {
 
 # 执行原生命令：直接用 .NET Process 收集 stdout/stderr，绕开 PowerShell 错误流，
 # 避免 pip/npm 的 stderr 提示（notice、警告）被误判为终止错误；仅按退出码判定成败。
-function Run-Native([string]$Step, [string]$FilePath, [string]$Arguments) {
+function Run-Native([string]$Step, [string]$FilePath, [string]$Arguments, [string]$WorkingDirectory = "") {
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = $FilePath
     $psi.Arguments = $Arguments
@@ -68,6 +68,8 @@ function Run-Native([string]$Step, [string]$FilePath, [string]$Arguments) {
     $psi.RedirectStandardError = $true
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
+    # 显式指定工作目录：Push-Location 只改 PowerShell Location，不改变量子进程继承的进程目录。
+    if ($WorkingDirectory) { $psi.WorkingDirectory = $WorkingDirectory }
 
     $p = [System.Diagnostics.Process]::Start($psi)
     # 异步读 stderr、同步读 stdout，避免任一缓冲写满导致死锁；不订阅事件以兼容 PowerShell。
@@ -128,9 +130,9 @@ if (-not $SkipFrontend) {
     Push-Location $Frontend
     $cmd = $env:ComSpec
     if (-not (Test-Path (Join-Path $Frontend "node_modules"))) {
-        $null = Run-Native "npm install" $cmd "/c npm install"
+        $null = Run-Native "npm install" $cmd "/c npm install" $Frontend
     }
-    $null = Run-Native "npm run build" $cmd "/c npm run build"
+    $null = Run-Native "npm run build" $cmd "/c npm run build" $Frontend
     Pop-Location
 } else {
     Write-Host "`n[package] ==> 跳过前端构建" -ForegroundColor Yellow
