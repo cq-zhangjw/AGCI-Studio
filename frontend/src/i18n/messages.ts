@@ -2,7 +2,7 @@ export type Messages = Record<string, string>
 
 const zh: Messages = {
   // 应用与导航
-  'app.logo': 'AI 图像工作站',
+  'app.logo': 'AI 工作站',
   'selector.loaded': '已加载',
   'selector.loading': '加载中…',
   'nav.image': '图像创作',
@@ -325,7 +325,7 @@ const zh: Messages = {
 }
 
 const en: Messages = {
-  'app.logo': 'AI Image Studio',
+  'app.logo': 'AI Studio',
   'selector.loaded': 'Loaded',
   'selector.loading': 'Loading…',
   'nav.image': 'Image',
@@ -629,7 +629,7 @@ const en: Messages = {
 }
 
 const ja: Messages = {
-  'app.logo': 'AI 画像スタジオ',
+  'app.logo': 'AI スタジオ',
   'selector.loaded': '読込済み',
   'selector.loading': '読込中…',
   'nav.image': '画像',
