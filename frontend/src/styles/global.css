@@ -200,6 +200,20 @@ label {
   color: var(--danger);
 }
 
+.badge-setup {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.badge-setup:hover {
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+  border-color: var(--primary);
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--border);

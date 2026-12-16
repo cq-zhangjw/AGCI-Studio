@@ -322,6 +322,21 @@ const zh: Messages = {
   'gallery.status.failed': '失敗',
   'gallery.status.cancelled': 'キャンセル済み',
   'gallery.countTitle': '全 {total} 件、表示 {shown} 件',
+
+  // 一键环境配置
+  'setup.ready': '已就绪',
+  'setup.configure': '一键配置',
+  'setup.modalTitle': '一键配置 · {name}',
+  'setup.stage.cli': '依赖工具',
+  'setup.stage.model': '模型文件',
+  'setup.stage.preparing': '准备中…',
+  'setup.logTitle': '执行日志',
+  'setup.status.running': '配置中…',
+  'setup.status.succeeded': '配置完成',
+  'setup.status.failed': '配置失败',
+  'setup.close': '关闭',
+  'setup.starting': '正在启动配置…',
+  'setup.pathHint': '若下载失败，请确认已安装 modelscope 并加入系统 PATH',
 }
 
 const en: Messages = {
@@ -626,6 +641,21 @@ const en: Messages = {
   'gallery.status.failed': 'Failed',
   'gallery.status.cancelled': 'Cancelled',
   'gallery.countTitle': 'Total {total}, showing {shown}',
+
+  // One-click setup
+  'setup.ready': 'Ready',
+  'setup.configure': 'Configure',
+  'setup.modalTitle': 'Setup · {name}',
+  'setup.stage.cli': 'CLI tools',
+  'setup.stage.model': 'Model files',
+  'setup.stage.preparing': 'Preparing…',
+  'setup.logTitle': 'Execution log',
+  'setup.status.running': 'Installing…',
+  'setup.status.succeeded': 'Done',
+  'setup.status.failed': 'Failed',
+  'setup.close': 'Close',
+  'setup.starting': 'Starting setup…',
+  'setup.pathHint': 'If download fails, make sure modelscope is installed and on PATH',
 }
 
 const ja: Messages = {
@@ -912,6 +942,21 @@ const ja: Messages = {
   'gallery.delete': '削除',
   'gallery.cancel': 'キャンセル',
   'gallery.saveVoice': '声ライブラリに保存',
+
+  // ワンクリックセットアップ
+  'setup.ready': '準備完了',
+  'setup.configure': 'セットアップ',
+  'setup.modalTitle': 'セットアップ · {name}',
+  'setup.stage.cli': 'CLI ツール',
+  'setup.stage.model': 'モデルファイル',
+  'setup.stage.preparing': '準備中…',
+  'setup.logTitle': '実行ログ',
+  'setup.status.running': 'セットアップ中…',
+  'setup.status.succeeded': '完了',
+  'setup.status.failed': '失敗',
+  'setup.close': '閉じる',
+  'setup.starting': 'セットアップを開始…',
+  'setup.pathHint': 'ダウンロード失敗時は modelscope をインストールし PATH を通してください',
 }
 
 export const messages: Record<'zh' | 'en' | 'ja', Messages> = { zh, en, ja }

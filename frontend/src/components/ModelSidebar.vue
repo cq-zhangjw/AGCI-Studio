@@ -1,11 +1,27 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useModelStore } from '@/stores/model'
 import { useI18n } from '@/i18n'
+import InstallModal from './InstallModal.vue'
+import type { ModelInfo } from '@/types'
 
 const store = useModelStore()
 const { t } = useI18n()
 let timer: number | undefined
+
+const installOpen = ref(false)
+const currentKey = ref('')
+const currentName = ref('')
+
+function openSetup(m: ModelInfo) {
+  currentKey.value = m.install_key || m.id
+  currentName.value = m.name
+  installOpen.value = true
+}
+
+function onSetupDone() {
+  store.refresh()
+}
 
 onMounted(() => {
   store.refresh()
@@ -88,10 +104,10 @@ function maxLatest(list: { latest: number | null }[]): number {
   <aside class="sidebar">
     <section class="card">
       <h3 class="sec-title">{{ t('sidebar.model') }}</h3>
-      <div v-for="m in store.models" :key="m.id" class="model-row">
+      <div v-for="m in store.models" :key="m.id" class="model-row" :class="{ pending: !m.ready }">
         <div class="model-name mono">{{ m.name }}</div>
-        <span v-if="m.loaded" class="badge badge-ok">已加载</span>
-        <span v-else class="badge badge-idle">已就绪</span>
+        <span v-if="m.ready" class="badge badge-ok">{{ t('setup.ready') }}</span>
+        <button v-else class="badge badge-setup" @click="openSetup(m)">{{ t('setup.configure') }}</button>
       </div>
     </section>
 
@@ -174,6 +190,8 @@ function maxLatest(list: { latest: number | null }[]): number {
         </div>
       </div>
     </section>
+
+    <InstallModal v-model="installOpen" :install-key="currentKey" :model-name="currentName" @done="onSetupDone" />
   </aside>
 </template>
 

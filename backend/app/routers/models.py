@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query
 
 from .. import config
 from ..db_store import get_store
-from ..services import qwen_service
+from ..services import qwen_service, setup_service
 from utils import paths, system_info
 
 router = APIRouter(prefix="/api/models", tags=["models"])
@@ -30,6 +30,10 @@ def get_models():
     for mid in paths.image_model_configs().keys():
         meta = paths.image_model_meta(mid)
         loaded = qwen_service.is_loaded(mid)
+        try:
+            ready = setup_service.check(mid)["ready"]
+        except Exception:  # noqa: BLE001 —— 检查异常时按未就绪兜底
+            ready = False
         models.append(
             {
                 "id": mid,
@@ -38,6 +42,8 @@ def get_models():
                 "cfg": meta["cfg"],
                 "status": "loaded" if loaded else "ready",
                 "loaded": loaded,
+                "ready": ready,
+                "install_key": mid,
                 "load_seconds": None,
             }
         )

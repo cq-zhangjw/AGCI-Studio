@@ -158,6 +158,10 @@ decide:
   model_dir: models/decide/chinese-decision-2b-gguf
   model: chinese-decision-2b-Q8_0.gguf
 
+# ---- 一键环境配置：modelscope 下载仓库（仓库目录结构与本地 cli/、models/ 一致）----
+setup:
+  repo: a13038360154/agci-studio-all
+
 # ---- 任务调度：重试与队列分组 ----
 task:
   # 失败重试次数（0 = 失败后不重试；此处为“额外重试”次数，不含首次执行）

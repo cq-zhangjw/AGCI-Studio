@@ -1,6 +1,6 @@
 // API 客户端：fetch 封装 + SSE 订阅
 
-import type { CategoriesResponse, ModelsResponse, OutputsResponse, StatsResponse, TaskDetail, VoiceProfile } from '@/types'
+import type { CategoriesResponse, InstallStatus, ModelsResponse, OutputsResponse, StatsResponse, TaskDetail, VoiceProfile } from '@/types'
 
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 
@@ -150,6 +150,15 @@ export const api = {
   deleteImage: (stamp: string, image: string) =>
     request<{ ok: boolean }>(`/api/gallery/${stamp}/${encodeURIComponent(image)}`, { method: 'DELETE' }),
   deleteTask: (id: string) => request<{ ok: boolean }>(`/api/tasks/${id}`, { method: 'DELETE' }),
+
+  // ---- 一键环境配置 ----
+  setupCheck: (key: string) =>
+    getJSON<{ key: string; label: string; kind: string; ready: boolean; missing: string[] }>(
+      `/api/setup/check?key=${encodeURIComponent(key)}`,
+    ),
+  setupStatus: () => getJSON<{ groups: Array<{ key: string; label: string; ready: boolean; missing: string[] }> }>('/api/setup/status'),
+  setupInstall: (key: string) => postJSON<{ install_id: string }>('/api/setup/install', { key }),
+  setupInstallStatus: (installId: string) => getJSON<InstallStatus>(`/api/setup/install/${installId}`),
 }
 
 // ---- SSE ----

@@ -462,3 +462,10 @@ def health_check() -> List[Dict[str, Any]]:
     _add("decide", "decision model", "model", DECIDE_MODEL_FILE)
 
     return items
+
+
+# --------------------------------------------------------------------------- #
+# 一键环境配置（modelscope 下载仓库）
+# --------------------------------------------------------------------------- #
+_setup = _CONFIG.get("setup", {})
+SETUP_REPO: str = str(_setup.get("repo") or "a13038360154/agci-studio-all")

@@ -45,10 +45,26 @@ export interface ModelInfo {
   status: 'ready' | 'loading' | 'loaded'
   loaded: boolean
   load_seconds?: number | null
+  /** 模型 CLI 与组件是否已就位（依据后端文件检查） */
+  ready?: boolean
+  /** 一键配置对应的安装分组 key（默认与模型 id 一致） */
+  install_key?: string
   /** 配置下发的默认采样步数（前端兜底用） */
   steps?: number | null
   /** 配置下发的默认 CFG（前端兜底用） */
   cfg?: number | null
+}
+
+/** 一键配置安装任务状态 */
+export interface InstallStatus {
+  id: string
+  status: 'pending' | 'running' | 'succeeded' | 'failed'
+  /** 当前阶段：cli / model / 空 */
+  stage: string
+  logs: string[]
+  error?: string | null
+  started_at?: string | null
+  finished_at?: string | null
 }
 
 export interface GpuInfo {
