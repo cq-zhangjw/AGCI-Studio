@@ -11,6 +11,7 @@ import HistoryGallery from '@/components/HistoryGallery.vue'
 import FileDropUpload from '@/components/FileDropUpload.vue'
 import FieldGroup from '@/components/FieldGroup.vue'
 import Badge from '@/components/Badge.vue'
+import SetupBadge from '@/components/SetupBadge.vue'
 import { useI18n } from '@/i18n'
 
 const { t } = useI18n()
@@ -164,7 +165,10 @@ async function submit() {
       </FieldGroup>
 
       <FieldGroup :title="t('edit.sampling')">
-        <label>{{ t('upscale.engine') }}</label>
+        <div class="engine-row">
+          <label>{{ t('upscale.engine') }}</label>
+          <SetupBadge setup-key="upscale" :model-name="t('setup.label.upscale')" />
+        </div>
         <RatioSelector v-model="engine" :options="ENGINES" />
 
         <label>{{ t('upscale.scale') }}</label>
@@ -385,6 +389,13 @@ async function submit() {
   align-items: center;
   gap: 8px;
 }
+.engine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .execute {
   display: flex;
   flex-direction: column;

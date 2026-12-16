@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import { useI18n } from '@/i18n'
+import SetupBadge from '@/components/SetupBadge.vue'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -36,16 +37,16 @@ function activeKey(): string {
     <div class="ws-body">
       <aside class="sidebar card">
         <section>
-          <h3 class="sec-title">视频模型</h3>
+          <h3 class="sec-title">{{ t('sidebar.videoModel') }}</h3>
           <div class="model-row">
             <div class="model-name mono">MiniMax-H3</div>
-            <span class="badge badge-ok">ncnn-vulkan</span>
+            <SetupBadge setup-key="video" :model-name="t('setup.label.video')" />
           </div>
-          <p class="side-hint">本地 Vulkan 推理，文生视频 / 参考图生视频已接入；动作迁移与超分待接入。</p>
+          <p class="side-hint">{{ t('video.hint') }}</p>
         </section>
         <section>
-          <h3 class="sec-title">说明</h3>
-          <p class="side-hint">单 worker 串行排队；支持自定义分辨率（32 的倍数）、帧数、步数与种子。</p>
+          <h3 class="sec-title">{{ t('sidebar.note') }}</h3>
+          <p class="side-hint">{{ t('video.note') }}</p>
         </section>
       </aside>
       <main class="ws-main">

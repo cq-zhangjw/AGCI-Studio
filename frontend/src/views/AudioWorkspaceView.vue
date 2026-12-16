@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import { useI18n } from '@/i18n'
+import SetupBadge from '@/components/SetupBadge.vue'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -36,20 +37,16 @@ function activeKey(): string {
     <div class="ws-body">
       <aside class="sidebar card">
         <section>
-          <h3 class="sec-title">音频模型</h3>
+          <h3 class="sec-title">{{ t('sidebar.audioModel') }}</h3>
           <div class="model-row">
             <div class="model-name mono">Qwen3-TTS 1.7B</div>
-            <span class="badge badge-ok">qwentts.cpp</span>
+            <SetupBadge setup-key="audio" :model-name="t('setup.label.audio')" />
           </div>
-          <p class="side-hint">
-            本地 CPU 推理；文本朗读 / 音色设计 / 音色克隆已接入，小说配音待开发。
-          </p>
+          <p class="side-hint">{{ t('audio.hint') }}</p>
         </section>
         <section>
-          <h3 class="sec-title">说明</h3>
-          <p class="side-hint">
-            单 worker 串行排队；支持语言、预设音色、音色描述、采样温度 / 种子 / Top-K / Top-P；单次合成 ≤200 字。
-          </p>
+          <h3 class="sec-title">{{ t('sidebar.note') }}</h3>
+          <p class="side-hint">{{ t('audio.note') }}</p>
         </section>
       </aside>
       <main class="ws-main">

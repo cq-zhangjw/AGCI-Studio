@@ -81,7 +81,12 @@ export function useI18n() {
   })
   onScopeDispose(unsubscribe)
 
-  const t = (key: string, params?: Params): string => translate(key, params)
+  const t = (key: string, params?: Params): string => {
+    // 读取 locale 建立响应式依赖：切换语种后，凡是调用 t() 的组件都会随
+    // locale 变化重新渲染，避免出现“切到日语再切回来仍停留旧语种”。
+    void locale.value
+    return translate(key, params)
+  }
 
   return {
     t,
