@@ -15,7 +15,13 @@ from pathlib import Path
 from typing import Optional
 
 # 独立于 app 包（无相对导入）
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+def _resolve_root() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[2]
+
+
+_PROJECT_ROOT = _resolve_root()
 DB_DIR = _PROJECT_ROOT / "db"
 OUTPUT_DIR = _PROJECT_ROOT / "outputs"
 if str(_PROJECT_ROOT) not in sys.path:

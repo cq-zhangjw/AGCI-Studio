@@ -4,6 +4,9 @@ import argparse
 
 import uvicorn
 
+# 显式导入：让打包工具（PyInstaller）静态追踪到 app 包整条依赖链；开发态无副作用。
+import app.main  # noqa: E402,F401
+
 
 def main():
     parser = argparse.ArgumentParser(description="AI 图像工作站后端")

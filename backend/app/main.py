@@ -12,7 +12,7 @@ from . import config
 from .routers import gallery, models, outputs, prompt, tasks, voices, common
 from .task_manager import TaskManager
 
-app = FastAPI(title="AI 图像工作站", version="0.1.0")
+app = FastAPI(title="AI 工作站", version="0.1.0")
 
 # CORS（开发时前端 5173 直连；生产走 Vite 代理则命中同源）
 app.add_middleware(

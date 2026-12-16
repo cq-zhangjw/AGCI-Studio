@@ -7,8 +7,16 @@ CLI 可执行文件与模型目录统一由 ``utils.paths`` 从项目根 ``confi
 import sys
 from pathlib import Path
 
+
+def _resolve_root() -> Path:
+    """项目根：开发态 ``backend/app/config.py`` 上两级；冻结态取 exe 所在目录。"""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[2]
+
+
 # 项目根：backend/app/config.py -> parents[2]，并加入 sys.path 以便导入 utils.paths
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = _resolve_root()
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 

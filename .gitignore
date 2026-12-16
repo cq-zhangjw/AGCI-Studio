@@ -52,3 +52,10 @@ Thumbs.db
 
 # ---- Batch run log (generated) ----
 batch_*_log.json
+
+# ---- Packaging / release artifacts ----
+build/
+releases/
+launcher/bin/
+launcher/obj/
+logs/

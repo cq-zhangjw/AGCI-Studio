@@ -22,10 +22,23 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+def _resolve_root() -> Path:
+    """项目根目录。
+
+    开发态：``utils/paths.py`` 的上两级；PyInstaller 冻结态：可执行文件所在目录。
+    冻结后 db / outputs / config.yaml / frontend/dist 等外置资源均相对 exe 同级解析。
+    """
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
+PROJECT_ROOT = _resolve_root()
 CONFIG_FILE = PROJECT_ROOT / "config.yaml"
 
 # 提示词优化指南文档目录（按模型族映射到 docs/prompts/*.md；缺失回退通用兜底）
