@@ -2,7 +2,7 @@
 
 一套自托管的 AI 创作工作台：**FastAPI 后端 + Vue 3 / TypeScript 前端**。与依赖 PyTorch / Transformers / Diffusers 进程内推理的版本不同，本副本把所有推理都改走 **外部 CLI 子进程**，进程内不引入 `torch / torchvision / transformers / diffusers / accelerate / nunchaku` 等重型运行时；CLI 引擎统一归集到 `cli/`，模型权重统一归集到 `models/`，按 `config.yaml` 路径调用。
 
-> 本项目由原 `qwen-2.1` 工程裁剪而来：前端完全复用，视频创作、音频创作完整保留；图像创作经 sd.cpp `sd-cli.exe` 接入 **Qwen-Image-2.1（标准版 / Turbo）**、**FLUX.2 Klein 9B**、**FLUX.3 Klein**、**MOSS-Image Base / SFT**、**Z-Image / Turbo**（GGUF），其中 MOSS、Z-Image 系列仅开放文生图。
+> 本项目由原 `qwen-2.1` 工程裁剪而来：前端完全复用，视频创作、音频创作完整保留；图像创作经 sd.cpp `sd-cli.exe` 接入 **Qwen-Image-2.1（标准版 / Turbo）**、**FLUX.2 Klein 9B**、**FLUX.3 Klein**、**MOSS-Image Base / SFT**、**Z-Image / Turbo**、**LongCat-Image**（GGUF）与 **LongCat-Image-Edit**（参考图指令编辑），其中 MOSS、Z-Image 系列仅开放文生图。
 
 ---
 
@@ -10,8 +10,8 @@
 
 | 模块 | 能力 | 推理链路（CLI 子进程） |
 | --- | --- | --- |
-| 图像 · 文生图 | 文本生成图片 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 / Turbo、FLUX.2 Klein 9B、FLUX.3 Klein、MOSS-Image Base / SFT、Z-Image / Turbo GGUF） |
-| 图像 · 编辑 / 多图融合 | 自然语言编辑、多图融合 | sd.cpp `sd-cli.exe`（仅 Qwen-Image-2.1 标准、FLUX.2 Klein 9B、FLUX.3 Klein 参考图编辑；MOSS / Z-Image 不开放编辑） |
+| 图像 · 文生图 | 文本生成图片 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 / Turbo、FLUX.2 Klein 9B、FLUX.3 Klein、MOSS-Image Base / SFT、Z-Image / Turbo、LongCat-Image GGUF） |
+| 图像 · 编辑 / 多图融合 | 自然语言编辑、多图融合 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 标准、FLUX.2 Klein 9B、FLUX.3 Klein、LongCat-Image-Edit 参考图编辑；MOSS / Z-Image 不开放编辑） |
 | 图像 · 扩图 | 按比例 / 方向外扩补全 | sd.cpp `sd-cli.exe` |
 | 图像 · 超分放大 | 2x / 3x / 4x 放大 | Real-ESRGAN ncnn-vulkan `realesrgan-ncnn-vulkan.exe`（Vulkan 子进程） |
 | 视频 · 文生视频 | 文本描述生成视频 | H3 ncnn-vulkan `h3-ncnn-vulkan.exe`（t2va） |
@@ -47,6 +47,8 @@
 | `moss-image-sft` | MOSS-Image SFT | 仅文生图 | 50 | 3.0 | — |
 | `z-image` | Z-Image | 仅文生图 | 25 | 3.5 | — |
 | `z-image-turbo` | Z-Image Turbo | 仅文生图（蒸馏快出图） | 8 | 1.0 | — |
+| `longcat-image` | LongCat-Image | 文生图（中文排版 / 文字渲染强） | 28 | 5.0 | euler |
+| `longcat-image-edit` | LongCat-Image-Edit | 参考图指令编辑（复用 T2I 编码器 / VAE） | 28 | 4.5 | euler |
 
 #### 组件明细（相对 `models/image/`）
 
@@ -60,6 +62,8 @@
 | moss-image-sft | `moss-image/MOSS-Image-SFT-Q8_0.gguf` | 同上 LLM | 同上 VAE | 同上 tokenizer |
 | z-image | `z-image/z-image-Q8_0.gguf` | `z-image/llm/Qwen3-4B-Q8_0.gguf` | `z-image/vae/ae.safetensors` | — |
 | z-image-turbo | `z-image/z-image-turbo-Q8_0.gguf` | 同上 LLM | 同上 VAE | — |
+| longcat-image | `longcat-image/LongCat-Image-Q5_K_M.gguf` | `longcat-image/llm/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf` | `longcat-image/vae/diffusion_pytorch_model.safetensors` | 视觉塔 `longcat-image/llm_vision/mmproj-F16.gguf` |
+| longcat-image-edit | `longcat-image-edit-stduhpf/longcat_edit_bfl_format-Q4_K_M.gguf` | 同 longcat-image LLM | 同 longcat-image VAE | 同 longcat-image 视觉塔 |
 
 ### 2. 图像超分 —— Real-ESRGAN ncnn-vulkan
 
@@ -106,7 +110,7 @@ image:
   sd-cli:
     exe: cli/sd_cpp/bin/sd-cli.exe
     model_dir: models/image
-    ref_max_side: 1280   # 参考图安全边界：长边超过则等比缩小后再编辑，完成后超分缩回原尺寸
+    ref_max_side: 1536   # 参考图安全边界：长边超过则等比缩小后再编辑，完成后超分还原原尺寸
     model_config:
       # ... 各图像模型逐模型独立配置（diffusion / llm / llm_vision / vae / tokenizer / steps / cfg ...）
 video:

@@ -76,6 +76,7 @@ const MODEL_STEP_DEFAULT: Record<string, number> = {
   'qwen-image-2.1-turbo': 8,
   'flux-2-klein-9b': 4,
   'flux-3-klein': 16,
+  'longcat-image': 28,
 }
 // 各模型默认 CFG（蒸馏模型引导已烘焙进权重，CFG=1.0，负向提示不生效）
 const MODEL_CFG_DEFAULT: Record<string, number> = {
@@ -83,6 +84,7 @@ const MODEL_CFG_DEFAULT: Record<string, number> = {
   'qwen-image-2.1-turbo': 1.0,
   'flux-2-klein-9b': 1.0,
   'flux-3-klein': 1.0,
+  'longcat-image': 5.0,
 }
 
 function metaOf(id: string) {
@@ -138,35 +140,49 @@ function normalizeDim(v: number): number {
   if (!Number.isFinite(v) || v <= 0) return v
   let n = Math.round(v)
   if (n > 4096) n = 4096
+  if (n < 256) return 256
   const r = n % 16
   if (r !== 0) {
     const down = n - r
     const up = n + (16 - r)
-    n = n - down <= up - n ? down : up
+    // 等距时向上取（如 1080 → 1088），避免落到非 32 倍数后又被后端二次对齐
+    n = n - down < up - n ? down : up
   }
   return n
 }
 let dimHintTimer: ReturnType<typeof setTimeout> | null = null
+function showDimHint(msg: string, ms = 6000) {
+  dimHint.value = msg
+  if (dimHintTimer) clearTimeout(dimHintTimer)
+  dimHintTimer = setTimeout(() => {
+    dimHint.value = ''
+  }, ms)
+}
+// 把「原值 → 修正值」拼成可读片段（只列被修正的项）
+function dimFixDetail(fixes: { name: string; from: number; to: number }[]): string {
+  return fixes.map((f) => `${f.name} ${f.from} → ${f.to}`).join(' / ')
+}
 function onBlurDim(which: 'w' | 'h') {
   const cur = which === 'w' ? customW.value : customH.value
   if (!cur || cur <= 0) return
   const raw = Math.round(cur)
   const fixed = normalizeDim(raw)
-  const dimName = which === 'w' ? '宽度' : '高度'
   if (fixed !== raw) {
     if (which === 'w') customW.value = fixed
     else customH.value = fixed
-    dimHint.value = `${dimName} ${raw} 不符合规范，已自动修正为 ${fixed}${raw > 4096 ? '（≤4096）' : '（16 的倍数）'}`
-  }
-  if (dimHintTimer) clearTimeout(dimHintTimer)
-  dimHintTimer = setTimeout(() => {
+    const name = which === 'w' ? t('t2i.width') : t('t2i.height')
+    const extra = raw > 4096 ? t('t2i.dimExtraMax') : ''
+    showDimHint(t('t2i.dimFixed', { detail: `${name} ${raw} → ${fixed}`, extra }), 4000)
+  } else if (dimHintTimer) {
+    clearTimeout(dimHintTimer)
     dimHint.value = ''
-  }, 4000)
+  }
 }
 
 // 已配置图像模型 ID（以后端 /api/models 为准，兜底内置三项）
 const MODEL_IDS = computed(() => {
-  const ids = modelStore.models.map((m) => m.id)
+  // longcat-image-edit 为纯参考图编辑模型，不在文生图视图提供
+  const ids = modelStore.models.map((m) => m.id).filter((id) => id !== 'longcat-image-edit')
   return ids.length ? ids : ['qwen-image-2.1', 'qwen-image-2.1-turbo', 'flux-2-klein-9b']
 })
 
@@ -469,19 +485,28 @@ async function generate() {
   let w: number
   let h: number
   if (ratio.value === 'custom') {
-    w = Math.round(customW.value || 0)
-    h = Math.round(customH.value || 0)
-    if (!w || !h) {
+    const w0 = Math.round(customW.value || 0)
+    const h0 = Math.round(customH.value || 0)
+    if (!w0 || !h0) {
       error.value = t('validate.dimRequired')
       return
     }
-    if (w % 16 !== 0 || h % 16 !== 0) {
-      error.value = t('validate.dimMultiple')
-      return
-    }
-    if (w > 4096 || h > 4096) {
-      error.value = t('validate.dimMax')
-      return
+    // 不阻塞：非 16 倍数 / 超单边上限 → 就地修正为合规值，按修正后尺寸继续生成
+    const fw = normalizeDim(w0)
+    const fh = normalizeDim(h0)
+    w = fw
+    h = fh
+    if (fw !== w0 || fh !== h0) {
+      customW.value = fw
+      customH.value = fh
+      const fixes: { name: string; from: number; to: number }[] = []
+      if (fw !== w0) fixes.push({ name: t('t2i.width'), from: w0, to: fw })
+      if (fh !== h0) fixes.push({ name: t('t2i.height'), from: h0, to: fh })
+      const extra = w0 > 4096 || h0 > 4096 ? t('t2i.dimExtraMax') : ''
+      showDimHint(
+        t('t2i.dimAutoSubmit', { detail: dimFixDetail(fixes), extra, w: fw, h: fh }),
+        8000,
+      )
     }
   } else {
     ;[w, h] = DIMS[ratio.value]
@@ -550,7 +575,7 @@ async function generate() {
             v-model.number="customW"
             type="number"
             class="cr-input"
-            min="32"
+            min="256"
             step="32"
             :placeholder="t('t2i.width')"
             @input="onCustomInput"
@@ -561,7 +586,7 @@ async function generate() {
             v-model.number="customH"
             type="number"
             class="cr-input"
-            min="32"
+            min="256"
             step="32"
             :placeholder="t('t2i.height')"
             @input="onCustomInput"

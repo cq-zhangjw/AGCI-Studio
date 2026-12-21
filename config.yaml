@@ -22,8 +22,8 @@ image:
     # 模型根目录（单一目录；各模型组件均相对此目录书写子路径）
     model_dir: models/image
     # 安全边界：参考图/生成目标长边超过该值时，先等比缩小到边界内再送入模型，
-    # 完成后超分缩回原尺寸（生成上限 4096×4096）。
-    ref_max_side: 1280
+    # 完成后超分再等比缩放+中心裁剪回原尺寸（生成上限 4096×4096，内容不拉伸变形）。
+    ref_max_side: 1536
     model_config:
       # Qwen-Image-2.1 标准版
       qwen-image-2.1:
@@ -103,6 +103,28 @@ image:
         vae: z-image/vae/ae.safetensors
         steps: 8
         cfg: 1.0
+      # LongCat-Image（LongCat DiT + 官方自带 VAE + Qwen2.5-VL-7B 编码器；中文文字渲染强，勿复用 FLUX VAE）
+      longcat-image:
+        label: LongCat-Image
+        diffusion: longcat-image/LongCat-Image-Q5_K_M.gguf
+        llm: longcat-image/llm/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf
+        llm_vision: longcat-image/llm_vision/mmproj-F16.gguf
+        vae: longcat-image/vae/diffusion_pytorch_model.safetensors
+        steps: 28
+        cfg: 5.0
+        sampler: euler
+        flow_shift: 3
+      # LongCat-Image-Edit（参考图指令编辑；独立扩散权重，复用 T2I 的 Qwen2.5-VL-7B / mmproj / VAE）
+      longcat-image-edit:
+        label: LongCat-Image-Edit
+        diffusion: longcat-image-edit-stduhpf/longcat_edit_bfl_format-Q4_K_M.gguf
+        llm: longcat-image/llm/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf
+        llm_vision: longcat-image/llm_vision/mmproj-F16.gguf
+        vae: longcat-image/vae/diffusion_pytorch_model.safetensors
+        steps: 28
+        cfg: 4.5
+        sampler: euler
+        flow_shift: 3
 
 # ---- 视频：H3 ncnn-vulkan CLI ----
 video:

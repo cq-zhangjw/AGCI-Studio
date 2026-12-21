@@ -111,6 +111,8 @@ function modelFromPath(p?: Record<string, any> | null): string | null {
   if (modelStore.models.some((m) => m.id === raw)) return raw
   const s = raw.split(/[\\/]/).pop() ?? ''
   const m = s.toLowerCase()
+  if (m.includes('longcat') && m.includes('edit')) return 'longcat-image-edit'
+  if (m.includes('longcat')) return 'longcat-image'
   if (m.includes('moss')) return m.includes('sft') ? 'moss-image-sft' : 'moss-image-base'
   if (m.includes('z-image') || m.includes('zimage')) return m.includes('turbo') ? 'z-image-turbo' : 'z-image'
   if (m.includes('flux-3') || m.includes('flux3')) return 'flux-3-klein'

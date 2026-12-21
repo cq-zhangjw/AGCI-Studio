@@ -77,18 +77,20 @@ const viewingRunning = ref(false)
 
 const latestTask = ref<any>(null)
 
-// 编辑可用模型（后端白名单：Qwen 标准 + FLUX.2 Klein 参考图编辑）
+// 编辑可用模型（后端白名单：Qwen 标准 + FLUX.2/FLUX.3 Klein 参考图编辑 + LongCat-Image-Edit）
 const EDIT_MODELS = [
   { value: 'qwen-image-2.1', name: 'Qwen-Image-2.1' },
   { value: 'flux-2-klein-9b', name: 'FLUX.2 Klein 9B' },
   { value: 'flux-3-klein', name: 'FLUX.3 Klein' },
+  { value: 'longcat-image-edit', name: 'LongCat-Image-Edit' },
 ]
 
-// 各模型默认步数（FLUX.2 蒸馏模型 4 步；FLUX.3 Klein 16 步）
+// 各模型默认步数（FLUX.2 蒸馏模型 4 步；FLUX.3 Klein 16 步；LongCat Edit 28 步）
 const EDIT_STEP_DEFAULT: Record<string, number> = {
   'qwen-image-2.1': 24,
   'flux-2-klein-9b': 4,
   'flux-3-klein': 16,
+  'longcat-image-edit': 28,
 }
 watch(model, (m) => {
   steps.value = EDIT_STEP_DEFAULT[m] ?? 24

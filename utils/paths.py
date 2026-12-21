@@ -53,6 +53,8 @@ MODEL_PROMPT_DOCS: Dict[str, str] = {
     "moss-image-sft": "moss-image.md",
     "z-image": "z-image.md",
     "z-image-turbo": "z-image.md",
+    "longcat-image": "longcat-image.md",
+    "longcat-image-edit": "longcat-image.md",
 }
 
 # --------------------------------------------------------------------------- #
@@ -63,7 +65,7 @@ _DEFAULTS: Dict[str, Any] = {
         "sd-cli": {
             "exe": "cli/sd_cpp/bin/sd-cli.exe",
             "model_dir": "models/image",
-            "ref_max_side": 1280,
+            "ref_max_side": 1536,
             "model_config": {
                 "qwen-image-2.1": {
                     "label": "Qwen-Image-2.1",
@@ -143,6 +145,29 @@ _DEFAULTS: Dict[str, Any] = {
                     "steps": 8,
                     "cfg": 1.0,
                 },
+                "longcat-image": {
+                    "label": "LongCat-Image",
+                    "diffusion": "longcat-image/LongCat-Image-Q5_K_M.gguf",
+                    "llm": "longcat-image/llm/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
+                    "llm_vision": "longcat-image/llm_vision/mmproj-F16.gguf",
+                    "vae": "longcat-image/vae/diffusion_pytorch_model.safetensors",
+                    "steps": 28,
+                    "cfg": 5.0,
+                    "sampler": "euler",
+                    "flow_shift": 3,
+                },
+                "longcat-image-edit": {
+                    "label": "LongCat-Image-Edit",
+                    "diffusion": "longcat-image-edit-stduhpf/longcat_edit_bfl_format-Q4_K_M.gguf",
+                    "llm": "longcat-image/llm/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
+                    "llm_vision": "longcat-image/llm_vision/mmproj-F16.gguf",
+                    "vae": "longcat-image/vae/diffusion_pytorch_model.safetensors",
+                    "steps": 28,
+                    "cfg": 4.5,
+                    "sampler": "euler",
+                    "flow_shift": 3,
+                },
+
             },
         }
     },
@@ -266,7 +291,7 @@ SD_CPP_EXE: Path = _resolve(_sd.get("exe"))  # type: ignore[assignment]
 SD_CPP_MODEL_DIR: Path = _resolve(_sd.get("model_dir"))  # type: ignore[assignment]
 
 # 参考图安全边界：长边 ≤ 该值时等比缩小后再送入模型，避免大图撑爆显存。
-IMAGE_REF_MAX_SIDE: int = int(_sd.get("ref_max_side") or 1280)
+IMAGE_REF_MAX_SIDE: int = int(_sd.get("ref_max_side") or 1536)
 
 _IMAGE_COMPONENT_KEYS = ("diffusion", "llm", "llm_vision", "vae", "tokenizer")
 

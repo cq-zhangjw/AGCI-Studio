@@ -67,9 +67,12 @@ KNOWN_MODEL_FILES: dict[str, List[str]] = {
         "z-image-turbo-Q8_0.gguf",
         "MOSS-Image-Base-Q8_0.gguf",
         "MOSS-Image-SFT-Q8_0.gguf",
+        "LongCat-Image-Q5_K_M.gguf",
+        "longcat_edit_bfl_format-Q4_K_M.gguf",
     ],
     "llm": [
         "Qwen2.5-VL-7B-Instruct-UD-Q4_K_XL.gguf",
+        "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
         "Qwen3VL-8B-Instruct-Q4_K_M.gguf",
         "Qwen3-8B-Q4_K_M.gguf",
         "Qwen3.5-9B-Q8_0.gguf",
@@ -77,7 +80,7 @@ KNOWN_MODEL_FILES: dict[str, List[str]] = {
         "Qwen3VL-4B-Instruct-Q8_0.gguf",
         "ministral-3-3b.safetensors",
     ],
-    "llm_vision": ["mmproj-Qwen3VL-8B-Instruct-F16.gguf", "mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf"],
+    "llm_vision": ["mmproj-Qwen3VL-8B-Instruct-F16.gguf", "mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf", "mmproj-F16.gguf"],
     "vae": [
         "qwen_image_vae.safetensors",
         "qwen_image_2.1_vae_bf16.safetensors",

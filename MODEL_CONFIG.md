@@ -19,6 +19,8 @@
 | `moss-image-sft` | MOSS-Image SFT | 仅文生图 | 需独立 tokenizer |
 | `z-image` | Z-Image | 仅文生图 | 25 步 / CFG 3.5 |
 | `z-image-turbo` | Z-Image Turbo | 仅文生图 | 蒸馏，8 步 / CFG 1.0 |
+| `longcat-image` | LongCat-Image | 文生图 | 28 步 / CFG 5.0，中文排版 / 文字渲染强；含视觉塔 mmproj |
+| `longcat-image-edit` | LongCat-Image-Edit | 参考图指令编辑 | 28 步 / CFG 4.5；独立扩散权重，复用 T2I 的 LLM / 视觉塔 / VAE |
 
 > 下方各节为原始 CLI 自测命令；模型权重下载方式由使用者后续补充，不随仓库分发。
 
@@ -102,6 +104,38 @@ sd-cli --diffusion-model z-image/z-image-Q8_0.gguf --llm z-image/llm/Qwen3-4B-Q8
 
 ```
 
+
+# 4.5 longcat-image
+
+## model download
+
+```
+modelscope download vantagewithai/LongCat-Image-GGUF comfy/LongCat-Image-Q5_K_M.gguf --local_dir longcat-image/
+modelscope download unsloth/Qwen2.5-VL-7B-Instruct-GGUF Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf --local_dir longcat-image/llm/
+modelscope download unsloth/Qwen2.5-VL-7B-Instruct-GGUF mmproj-F16.gguf --local_dir longcat-image/llm_vision/
+modelscope download meituan-longcat/LongCat-Image-Dev vae/diffusion_pytorch_model.safetensors --local_dir longcat-image/vae/
+```
+
+## test by cli
+
+```
+sd-cli --diffusion-model longcat-image/LongCat-Image-Q5_K_M.gguf --llm longcat-image/llm/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf --llm_vision longcat-image/llm_vision/mmproj-F16.gguf --vae longcat-image/vae/diffusion_pytorch_model.safetensors -p "国潮新春海报：主标题山河锦绣，副标题新春贺岁万象更新" --width 1280 --height 720 --steps 28 --cfg-scale 5.0 -o longcat_design.png
+```
+
+# 4.6 longcat-image-edit
+
+## model download
+
+```
+# stduhpf bfl_format Q4_K_M（HF 镜像；共用件复用 longcat-image 目录下的 LLM / mmproj / VAE，无需重复下载）
+hf-mirror.com/stduhpf/LongCat-Image-Edit-gguf/resolve/main/longcat_edit_bfl_format-Q4_K_M.gguf
+```
+
+## test by cli
+
+```
+sd-cli --diffusion-model longcat-image-edit-stduhpf/longcat_edit_bfl_format-Q4_K_M.gguf --llm longcat-image/llm/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf --llm_vision longcat-image/llm_vision/mmproj-F16.gguf --vae longcat-image/vae/diffusion_pytorch_model.safetensors -r <参考图.png> -p "keep the poster composition and colors, change the main title to 龙腾四海" -W 1280 -H 720 --steps 28 --cfg-scale 4.5 --sampling-method euler --flow-shift 3 -o longcat_edit.png
+```
 
 # 5. flux3-image-klien
 

@@ -22,6 +22,8 @@ const DEFAULT_OPTIONS = [
   { value: 'qwen-image-2.1-turbo', name: 'Qwen-Image-2.1 Turbo' },
   { value: 'flux-2-klein-9b', name: 'FLUX.2 Klein 9B' },
   { value: 'flux-3-klein', name: 'FLUX.3 Klein' },
+  { value: 'longcat-image', name: 'LongCat-Image' },
+  { value: 'longcat-image-edit', name: 'LongCat-Image-Edit' },
 ]
 
 // 优先后端 /api/models 下发的模型列表；显式 options（如编辑页限定）优先；再退内置兜底

@@ -141,8 +141,8 @@ def edit_image(task, image_path: Path, mark_path: Optional[Path], mask_path: Opt
         preview_interval=_preview_interval(steps),
     )
     image_paths: list = p.get("_image_paths") or []
-    # FLUX.2 / FLUX.3 Klein 为参考图编辑模型，不支持 Qwen 专用的画圈/遮罩局部标注，统一走参考图全图编辑
-    _FLUX_REF_MODELS = {"flux-2-klein-9b", "flux-3-klein"}
+    # 参考图编辑模型（FLUX.2 / FLUX.3 Klein、LongCat-Image-Edit），不支持 Qwen 专用的画圈/遮罩局部标注，统一走参考图全图编辑
+    _FLUX_REF_MODELS = {"flux-2-klein-9b", "flux-3-klein", "longcat-image-edit"}
     is_flux = task.payload.get("model") in _FLUX_REF_MODELS
     if len(image_paths) > 1:
         # 多图融合：多图输入 + 编辑指令

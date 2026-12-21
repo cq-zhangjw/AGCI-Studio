@@ -27,8 +27,8 @@ manager = None  # type: ignore
 
 _STAMP_RE = re.compile(r"(\d{8}_\d{6})")
 
-# 支持参考图编辑的图像模型（FLUX.2 / FLUX.3 Klein 统一支持文生图与参考图编辑）
-_EDITABLE_MODELS = {"qwen-image-2.1", "flux-2-klein-9b", "flux-3-klein"}
+# 支持参考图编辑的图像模型（FLUX.2 / FLUX.3 Klein 统一支持文生图与参考图编辑；LongCat-Image-Edit 为纯参考图编辑）
+_EDITABLE_MODELS = {"qwen-image-2.1", "flux-2-klein-9b", "flux-3-klein", "longcat-image-edit"}
 
 
 def _to_web_paths(paths) -> list[str]:

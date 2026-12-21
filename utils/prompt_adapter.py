@@ -54,6 +54,14 @@ MODEL_SPECS: dict[str, dict] = {
         "weight_syntax": False,
         "default_negative": None,
     },
+    "longcat": {
+        "supports_negative": True,
+        "max_tokens": 4000,
+        "text_style": "quoted",
+        "prompt_style": "descriptive",
+        "weight_syntax": False,
+        "default_negative": "blurry, bad anatomy, extra limbs, watermark, cluttered background, low quality",
+    },
 }
 
 # 模型 id 前缀 → 族键（从上到下匹配，命中即止）
@@ -62,6 +70,7 @@ _FAMILY_PREFIXES: list[tuple[str, str]] = [
     ("moss-image", "moss"),
     ("z-image", "z"),
     ("flux-", "flux"),
+    ("longcat-image", "longcat"),
 ]
 
 _DEFAULT_FAMILY = "qwen"
@@ -209,6 +218,7 @@ _ADAPTERS = {
     "moss": _adapt_moss,
     "z": _adapt_z,
     "flux": _adapt_flux,
+    "longcat": _adapt_qwen,
 }
 
 
