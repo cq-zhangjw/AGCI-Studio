@@ -30,6 +30,8 @@ interface Mark {
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const imageEl = ref<HTMLImageElement | null>(null)
+/** 图片宽高比：让 .img-wrap 与图片显示区完全重合（纯 CSS 的 max-height 循环依赖会导致溢出裁切） */
+const imgRatio = ref('')
 const imageUrl = ref('')
 const imageFile = ref<File | null>(null)
 const dragging = ref(false)
@@ -94,6 +96,7 @@ function acceptFile(f: File) {
   if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
   imageFile.value = f
   imageUrl.value = URL.createObjectURL(f)
+  imgRatio.value = ''
   marks.value = []
   activeMarkId.value = null
   resultUrl.value = ''
@@ -108,6 +111,7 @@ function clearAll() {
   if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
   imageUrl.value = ''
   imageFile.value = null
+  imgRatio.value = ''
   marks.value = []
   activeMarkId.value = null
   draftText.value = ''
@@ -121,6 +125,18 @@ function clearAll() {
 }
 
 // ---- 框选标注 ----
+/**
+ * 图片加载后锁定显示区宽高比。
+ * 不做这件事时，img 的 max-height:100% 相对高度 auto 的 .img-wrap 会形成循环依赖，
+ * 浏览器只能按宽度撑满 → 图片垂直溢出被 .canvas 裁掉，标注框在视觉上与内容错位。
+ */
+function onImgLoad(e: Event) {
+  const el = e.target as HTMLImageElement
+  if (el.naturalWidth && el.naturalHeight) {
+    imgRatio.value = `${el.naturalWidth} / ${el.naturalHeight}`
+  }
+}
+
 function relPoint(e: PointerEvent): { x: number; y: number } | null {
   const el = imageEl.value
   if (!el) return null
@@ -378,6 +394,7 @@ function openRun(run: OutputRun, img: string) {
   activeRunKey.value = runKey(run, img)
   resultUrl.value = assetUrl(`${run.path}/${img}`)
   histSourceUrl.value = run.sources?.length ? assetUrl(`${run.path}/${run.sources[0]}`) : ''
+  imgRatio.value = ''
   // 复原标注与手写提示词；同时把该图载入画布以支持"继续精修"
   const { user, marks: restored } = restoreMarks((run as unknown as { marks?: unknown }).marks)
   marks.value = restored
@@ -472,12 +489,13 @@ onBeforeUnmount(() => {
           <div
             class="img-wrap"
             :class="{ annotating: canAnnotate }"
+            :style="imgRatio ? { aspectRatio: imgRatio } : undefined"
             @pointerdown="onDown"
             @pointermove="onMove"
             @pointerup="onUp"
             @pointercancel="onUp"
           >
-            <img ref="imageEl" :src="beforeUrl" alt="" draggable="false" />
+            <img ref="imageEl" :src="beforeUrl" alt="" draggable="false" @load="onImgLoad" />
             <div class="mark-layer">
               <button
                 v-for="(m, i) in marks"
@@ -737,9 +755,11 @@ onBeforeUnmount(() => {
 }
 .img-wrap {
   position: relative;
-  display: inline-block;
+  display: block;
   max-width: 100%;
   max-height: 100%;
+  width: auto;
+  height: 100%;
   line-height: 0;
 }
 .img-wrap.annotating {
@@ -747,11 +767,9 @@ onBeforeUnmount(() => {
 }
 .img-wrap img {
   display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: none;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
   border-radius: 4px;
