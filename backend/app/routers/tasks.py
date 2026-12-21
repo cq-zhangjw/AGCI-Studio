@@ -9,9 +9,10 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from sse_starlette.sse import EventSourceResponse
 
 from .. import config
-from ..schemas import TextToImageRequest, TextToSpeechRequest, VideoTaskRequest
+from ..schemas import NovelDubRequest, TextToImageRequest, TextToSpeechRequest, VideoTaskRequest
 from ..services import (
     h3_video_service,
+    novel_service,
     qwen_service,
     tts_service,
     upscale_service,
@@ -494,12 +495,11 @@ async def submit_voice_clone(
 
 
 @router.post("/novel-dub")
-async def submit_novel_dub():
-    """小说配音（长文本分段 + 多角色 + 拼接，待开发，本期占位）。"""
-    raise HTTPException(
-        status_code=501,
-        detail={"code": "NOT_IMPLEMENTED", "message": "小说配音待开发，敬请期待"},
-    )
+def submit_novel_dub(req: NovelDubRequest):
+    """小说配音（兼容入口，实际逻辑在 /api/novel/dub）。"""
+    from .novel import submit_dub
+
+    return submit_dub(req)
 
 
 # ---------------- 查询 / SSE ----------------
@@ -640,4 +640,6 @@ def execute_task(task) -> list[Path]:
         return tts_service.generate(task, "design")
     if task.type == "voice-clone":
         return tts_service.generate(task, "clone")
+    if task.type == "novel-dub":
+        return novel_service.synthesize(task)
     raise ValueError(f"未知任务类型: {task.type}")

@@ -139,6 +139,57 @@ export interface OutputsResponse {
   total?: number
 }
 
+/** 小说配音：角色音色映射（预设 / 音色设计 / 我的音色） */
+export interface NovelVoice {
+  mode: 'preset' | 'design' | 'clone'
+  speaker?: string | null
+  instruct?: string | null
+  voice_id?: string | null
+  lang?: string
+}
+
+/** 小说配音：角色 */
+export interface NovelCharacter {
+  id: string
+  name: string
+  aliases: string[]
+  gender: string
+  age: string
+  persona: string
+  narrator: boolean
+  voice: NovelVoice
+}
+
+/** 小说配音：分段 */
+export interface NovelSegment {
+  id?: string | null
+  speaker: string
+  text: string
+  kind: 'narration' | 'dialogue'
+  emotion?: string
+  pause_after_ms?: number | null
+  chars?: number | null
+}
+
+export interface NovelStats {
+  segment_count?: number
+  total_chars?: number
+  dialogue_count?: number
+  narration_count?: number
+  max_chars?: number
+  source_chars?: number
+  analyzed_chars?: number
+  character_count?: number
+  used_llm?: boolean
+  distribution?: { id: string; name: string; segments: number }[]
+}
+
+export interface NovelPresets {
+  speakers: { value: string; label: string }[]
+  langs: string[]
+  defaults: Record<string, number>
+}
+
 export type TaskType =
   | 'text-to-image'
   | 'edit'

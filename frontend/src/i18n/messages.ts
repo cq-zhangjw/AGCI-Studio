@@ -1,4 +1,4 @@
-﻿export type Messages = Record<string, string>
+export type Messages = Record<string, string>
 
 const zh: Messages = {
   // 应用与导航

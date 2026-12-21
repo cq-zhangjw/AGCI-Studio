@@ -1,6 +1,19 @@
 // API 客户端：fetch 封装 + SSE 订阅
 
-import type { CategoriesResponse, InstallStatus, ModelsResponse, OutputsResponse, StatsResponse, TaskDetail, VoiceProfile } from '@/types'
+import type {
+  CategoriesResponse,
+  InstallStatus,
+  ModelsResponse,
+  NovelCharacter,
+  NovelPresets,
+  NovelSegment,
+  NovelStats,
+  NovelVoice,
+  OutputsResponse,
+  StatsResponse,
+  TaskDetail,
+  VoiceProfile,
+} from '@/types'
 
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 
@@ -163,6 +176,47 @@ export const api = {
   setupStatus: () => getJSON<{ groups: Array<{ key: string; label: string; ready: boolean; missing: string[] }> }>('/api/setup/status'),
   setupInstall: (key: string) => postJSON<{ install_id: string }>('/api/setup/install', { key }),
   setupInstallStatus: (installId: string) => getJSON<InstallStatus>(`/api/setup/install/${installId}`),
+
+  // ---- 小说配音 ----
+  novelPresets: () => getJSON<NovelPresets>('/api/novel/presets'),
+  novelAnalyze: (body: {
+    text: string
+    max_chars?: number
+    temperature?: number
+    character_hint?: number
+    include_narrator?: boolean
+    voice_strategy?: 'preset' | 'design'
+    lang?: string
+  }) => postJSON<{ characters: NovelCharacter[]; stats: NovelStats; warnings: string[] }>('/api/novel/analyze', body),
+  novelSplit: (body: {
+    text: string
+    characters: NovelCharacter[]
+    unit?: 'sentence' | 'clause' | 'paragraph'
+    max_chars?: number
+    keep_quotes?: boolean
+    drop_narration?: boolean
+    merge_same_speaker?: boolean
+  }) => postJSON<{ segments: NovelSegment[]; stats: NovelStats; warnings: string[] }>('/api/novel/split', body),
+  novelPreview: (body: { text: string; voice: NovelVoice; temp?: number; seed?: number | null }) =>
+    postJSON<{ task_id: string; status: string }>('/api/novel/preview', body),
+  novelDub: (body: {
+    title: string
+    characters: NovelCharacter[]
+    segments: NovelSegment[]
+    settings: Record<string, unknown>
+  }) => postJSON<{ task_id: string; status: string }>('/api/novel/dub', body),
+  novelEstimate: (body: {
+    title?: string
+    characters: NovelCharacter[]
+    segments: NovelSegment[]
+    settings?: Record<string, unknown>
+  }) => postJSON<{
+    total_chars: number
+    segment_count: number
+    audio_seconds: number
+    compute_seconds: number
+    batches: number
+  }>('/api/novel/estimate', body),
 }
 
 // ---- SSE ----

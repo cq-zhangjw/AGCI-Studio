@@ -73,6 +73,96 @@ class VoiceSaveRequest(BaseModel):
     lang: Optional[str] = "chinese"
 
 
+class NovelCharacterVoice(BaseModel):
+    """角色音色映射：预设 / 音色设计 / 我的音色 三选一。"""
+
+    mode: str = Field("preset", pattern="^(preset|design|clone)$")
+    speaker: Optional[str] = None
+    instruct: Optional[str] = None
+    voice_id: Optional[str] = None
+    lang: Optional[str] = "chinese"
+
+
+class NovelCharacter(BaseModel):
+    id: str = Field(..., min_length=1, max_length=32)
+    name: str = Field(..., min_length=1, max_length=40)
+    aliases: List[str] = []
+    gender: str = "unknown"
+    age: str = ""
+    persona: str = ""
+    narrator: bool = False
+    voice: NovelCharacterVoice = NovelCharacterVoice()
+
+
+class NovelSegment(BaseModel):
+    id: Optional[str] = None
+    speaker: str
+    text: str = Field(..., min_length=1, max_length=1000)
+    kind: str = Field("narration", pattern="^(narration|dialogue)$")
+    emotion: Optional[str] = ""
+    pause_after_ms: Optional[int] = Field(None, ge=0, le=8000)
+    chars: Optional[int] = None
+
+
+class NovelAnalyzeRequest(BaseModel):
+    """角色分析请求。"""
+
+    text: str = Field(..., min_length=10, max_length=300000)
+    max_chars: int = Field(6000, ge=500, le=50000)
+    temperature: float = Field(0.4, ge=0.0, le=1.5)
+    character_hint: int = Field(6, ge=0, le=20)
+    include_narrator: bool = True
+    voice_strategy: str = Field("preset", pattern="^(preset|design)$")
+    lang: str = "chinese"
+
+
+class NovelSplitRequest(BaseModel):
+    """小说拆解请求。"""
+
+    text: str = Field(..., min_length=10, max_length=600000)
+    characters: List[NovelCharacter]
+    unit: str = Field("sentence", pattern="^(sentence|clause|paragraph)$")
+    max_chars: int = Field(80, ge=20, le=300)
+    keep_quotes: bool = False
+    drop_narration: bool = False
+    merge_same_speaker: bool = True
+
+
+class NovelDubSettings(BaseModel):
+    lang: str = "chinese"
+    pause_ms: int = Field(350, ge=0, le=5000)
+    chapter_pause_ms: int = Field(900, ge=0, le=8000)
+    batch_size: int = Field(12, ge=1, le=40)
+    keep_segments: bool = True
+    temp: float = Field(0.7, ge=0.0, le=2.0)
+    seed: Optional[int] = Field(None, ge=0, le=2**32 - 1)
+    top_k: int = Field(50, ge=0, le=100)
+    top_p: float = Field(1.0, ge=0.0, le=1.0)
+    rep_pen: float = Field(1.05, ge=0.5, le=2.0)
+    category: str = "work"
+
+
+class NovelDubRequest(BaseModel):
+    """一键配音提交。"""
+
+    title: str = Field("未命名", max_length=80)
+    characters: List[NovelCharacter]
+    segments: List[NovelSegment]
+    settings: NovelDubSettings = NovelDubSettings()
+
+
+class NovelPreviewRequest(BaseModel):
+    """单角色/单段试听：按音色模式复用现有 TTS 任务。"""
+
+    text: str = Field(..., min_length=1, max_length=200)
+    voice: NovelCharacterVoice = NovelCharacterVoice()
+    temp: float = Field(0.7, ge=0.0, le=2.0)
+    seed: Optional[int] = Field(None, ge=0, le=2**32 - 1)
+    top_k: int = Field(50, ge=0, le=100)
+    top_p: float = Field(1.0, ge=0.0, le=1.0)
+    rep_pen: float = Field(1.05, ge=0.5, le=2.0)
+
+
 class TaskProgress(BaseModel):
     step: int = 0
     total: int = 1
