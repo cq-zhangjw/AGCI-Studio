@@ -49,6 +49,9 @@ const drawing = ref<{ x: number; y: number; w: number; h: number } | null>(null)
 let dragStart: { x: number; y: number } | null = null
 let dragMoved = false
 
+// 拖动已有框移动位置（屏幕坐标起始点 + 归一化原始位置）
+const moving = ref<{ id: number; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null)
+
 const busy = ref(false)
 const error = ref('')
 const pendingId = ref('')
@@ -65,6 +68,30 @@ const afterUrl = computed(() => resultUrl.value)
 const canAnnotate = computed(() => !!imageFile.value && !busy.value)
 /** 视图：mark = 原图 + 标注框；compare = 前后对比滑块 */
 const viewMode = ref<'mark' | 'compare'>('mark')
+
+/**
+ * 历史记录只有服务端图片，没有可上传的 File。
+ * 切到标注视图时把该记录的原图取回成本地 File，才能继续加框、提交新一轮精修。
+ */
+async function ensureEditableBase(): Promise<boolean> {
+  if (imageFile.value) return true
+  const src = histSourceUrl.value
+  if (!src) return false
+  try {
+    const res = await fetch(src)
+    if (!res.ok) return false
+    const blob = await res.blob()
+    imageFile.value = new File([blob], 'refine-base.png', { type: blob.type || 'image/png' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function setViewMode(v: 'mark' | 'compare') {
+  viewMode.value = v
+  if (v === 'mark') await ensureEditableBase()
+}
 
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳']
 function labelOf(i: number): string {
@@ -201,6 +228,49 @@ function openEditor(id: number) {
   activeMarkId.value = id
   draftText.value = m.text
   nextTick(() => draftEl.value?.focus())
+}
+
+// ---- 拖动框：移动位置 / 单击打开描述 ----
+function onMarkDown(e: PointerEvent, m: Mark) {
+  e.stopPropagation()
+  if (activeMarkId.value === m.id) return
+  if (!canAnnotate.value) {
+    openEditor(m.id)
+    return
+  }
+  moving.value = { id: m.id, sx: e.clientX, sy: e.clientY, ox: m.x, oy: m.y, moved: false }
+  ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+}
+
+function onMarkMove(e: PointerEvent) {
+  const mv = moving.value
+  if (!mv) return
+  e.stopPropagation()
+  const el = imageEl.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (!rect.width || !rect.height) return
+  if (Math.abs(e.clientX - mv.sx) > 2 || Math.abs(e.clientY - mv.sy) > 2) mv.moved = true
+  const m = marks.value.find((x) => x.id === mv.id)
+  if (!m) return
+  const dx = (e.clientX - mv.sx) / rect.width
+  const dy = (e.clientY - mv.sy) / rect.height
+  m.x = Math.min(Math.max(0, mv.ox + dx), Math.max(0, 1 - m.w))
+  m.y = Math.min(Math.max(0, mv.oy + dy), Math.max(0, 1 - m.h))
+}
+
+function onMarkUp(e: PointerEvent, m: Mark) {
+  const mv = moving.value
+  moving.value = null
+  if (!mv) {
+    if (!canAnnotate.value) openEditor(m.id)
+    return
+  }
+  m.x = Math.round(m.x * 1e6) / 1e6
+  m.y = Math.round(m.y * 1e6) / 1e6
+  // 没有位移 = 单击，打开描述编辑器
+  if (!mv.moved) openEditor(m.id)
+  e.stopPropagation()
 }
 
 function closeEditor() {
@@ -366,6 +436,7 @@ async function submit() {
     store.track(res.task_id, 'edit')
     pendingId.value = res.task_id
     resultUrl.value = ''
+    activeRunKey.value = ''
     loadHistory()
   } catch (e) {
     error.value = (e as Error).message
@@ -430,12 +501,13 @@ function restoreMarks(raw: unknown): { user: string; marks: Mark[] } {
   return { user: typeof obj.user === 'string' ? obj.user : '', marks: restored }
 }
 
-function openRun(run: OutputRun, img: string) {
+async function openRun(run: OutputRun, img: string) {
   activeRunKey.value = runKey(run, img)
   resultUrl.value = assetUrl(`${run.path}/${img}`)
   histSourceUrl.value = run.sources?.length ? assetUrl(`${run.path}/${run.sources[0]}`) : ''
   imgRatio.value = ''
-  // 复原标注与手写提示词；同时把该图载入画布以支持"继续精修"
+  // 历史回看以该记录原图为基准：清掉本地未提交的 File，切标注时再按需取回
+  imageFile.value = null
   const { user, marks: restored } = restoreMarks((run as unknown as { marks?: unknown }).marks)
   marks.value = restored
   activeMarkId.value = null
@@ -447,6 +519,8 @@ function openRun(run: OutputRun, img: string) {
   error.value = ''
   // 历史记录：默认前后对比；想看/继续改标注切「标注」
   viewMode.value = resultUrl.value && histSourceUrl.value ? 'compare' : 'mark'
+  // 进标注视图就必须能继续加框：把该记录原图取回成本地基准图
+  if (viewMode.value === 'mark') await ensureEditableBase()
 }
 
 // ---- 历史操作：运行记录 / 删除 ----
@@ -541,10 +615,10 @@ onBeforeUnmount(() => {
         </h2>
         <div class="stage-tools">
           <div v-if="afterUrl" class="view-seg">
-            <button type="button" :class="{ on: viewMode === 'compare' }" @click="viewMode = 'compare'">
+            <button type="button" :class="{ on: viewMode === 'compare' }" @click="setViewMode('compare')">
               {{ t('refine.compare') }}
             </button>
-            <button type="button" :class="{ on: viewMode === 'mark' }" @click="viewMode = 'mark'">
+            <button type="button" :class="{ on: viewMode === 'mark' }" @click="setViewMode('mark')">
               {{ t('refine.annotate') }}
             </button>
           </div>
@@ -594,10 +668,12 @@ onBeforeUnmount(() => {
                 :key="m.id"
                 type="button"
                 class="mk"
-                :class="{ active: activeMarkId === m.id }"
+                :class="{ active: activeMarkId === m.id, moving: moving?.id === m.id }"
                 :style="{ left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.w * 100 + '%', height: m.h * 100 + '%' }"
-                @pointerdown.stop
-                @click.stop="openEditor(m.id)"
+                @pointerdown="onMarkDown($event, m)"
+                @pointermove="onMarkMove"
+                @pointerup="onMarkUp($event, m)"
+                @pointercancel="onMarkUp($event, m)"
               >
                 <span class="idx">{{ i + 1 }}</span>
               </button>
@@ -900,6 +976,16 @@ onBeforeUnmount(() => {
 .mk.active {
   border-color: #f59e0b;
   background: rgba(245, 158, 11, 0.16);
+}
+/* 可编辑时整框可拖动移动位置 */
+.img-wrap.annotating .mk {
+  cursor: move;
+  touch-action: none;
+}
+.mk.moving {
+  cursor: grabbing;
+  opacity: 0.85;
+  border-color: #f59e0b;
 }
 .mk.drawing {
   border-style: dashed;
