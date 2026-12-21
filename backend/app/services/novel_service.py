@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import array
 import datetime
 import json
 import queue
@@ -727,6 +728,84 @@ def _parse_wav_block(block: bytes) -> Optional[Tuple[Tuple[int, int, int], bytes
     return (channels, rate, bits), block[data_start : data_start + data_len]
 
 
+_LOG_LINE_RE = re.compile(rb"\[[\x20-\x7e\r\n\t]{4,600}?\r?\n")
+
+
+def _trim_tail_log(pcm: bytes) -> bytes:
+    """去掉 PCM 尾部被切断的日志残片（正常流程不会出现，属防御）。"""
+    tail = pcm[-768:]
+    run = 0
+    cut = -1
+    for i in range(len(tail) - 1, -1, -1):
+        b = tail[i]
+        if 0x20 <= b <= 0x7E or b in (9, 10, 13):
+            run += 1
+        else:
+            if run >= 6:
+                cut = i + 1
+                break
+            run = 0
+    if cut >= 0:
+        return pcm[: len(pcm) - len(tail) + cut]
+    return pcm
+
+
+def _clean_pcm(pcm: bytes, block_align: int) -> bytes:
+    """剔除混入 PCM 的日志文本，并按帧对齐，避免半帧造成爆音。"""
+    if b"[" in pcm:
+        pcm = _LOG_LINE_RE.sub(b"", pcm)
+    pcm = _trim_tail_log(pcm)
+    if block_align > 1:
+        pcm = pcm[: len(pcm) - len(pcm) % block_align]
+    return pcm
+
+
+def _trim_edge_silence(pcm: bytes, fmt: Tuple[int, int, int]) -> bytes:
+    """裁掉块首尾的低幅残留。
+
+    CLI 的 --stream-by-line 偶发在某行音频前（或后）附带一段极弱底噪：
+    能量只有正常语音的十分之一左右、听感几乎无声，但会把该段时长拉长数倍。
+    这里按 20 ms 窗求 RMS，以 90 分位能量为基准取阈值，只裁首尾，不动中段停顿。
+    """
+    channels, rate, bits = fmt
+    if bits != 16 or channels != 1 or not rate:
+        return pcm
+    cnt = len(pcm) // 2
+    if cnt < rate // 4:  # 短于 0.25 s 不动
+        return pcm
+    samples = array.array("h")
+    samples.frombytes(pcm[: cnt * 2])
+    win = max(1, int(rate * 0.02))
+    nwin = len(samples) // win
+    if nwin < 8:
+        return pcm
+    rms = []
+    for k in range(nwin):
+        seg = samples[k * win : (k + 1) * win]
+        rms.append((sum(x * x for x in seg) / win) ** 0.5)
+    ref = sorted(rms)[int(nwin * 0.9)] or 1.0
+    thr = max(250.0, ref * 0.10)
+
+    start = -1
+    for k in range(nwin - 2):
+        if rms[k] > thr and rms[k + 1] > thr and rms[k + 2] > thr:
+            start = k
+            break
+    if start < 0:
+        return pcm
+    end = nwin
+    for k in range(nwin - 1, 1, -1):
+        if rms[k] > thr and rms[k - 1] > thr and rms[k - 2] > thr:
+            end = k + 1
+            break
+
+    s = max(0, start * win - int(rate * 0.15))
+    e = min(len(samples), end * win + int(rate * 0.25))
+    if e - s < rate // 4 or (s == 0 and e >= len(samples)):
+        return pcm
+    return samples[s:e].tobytes()
+
+
 def _write_wav(path: Path, fmt: Tuple[int, int, int], pcm: bytes) -> None:
     channels, rate, bits = fmt
     with wave.open(str(path), "wb") as w:
@@ -754,17 +833,34 @@ def _stream_synthesize(
         cmd,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        # 必须独立管道：CLI 的进度日志若混入 stdout，会被当成 PCM 写进 wav（刺耳噪音）
+        stderr=subprocess.PIPE,
         cwd=str(config.TTS_ROOT),
         env=_env_with_tts_path(),
         bufsize=0,
     )
-    assert proc.stdin is not None and proc.stdout is not None
+    assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
     try:
         proc.stdin.write("\n".join(lines).encode("utf-8"))
         proc.stdin.close()
     except Exception:  # noqa: BLE001
         pass
+
+    def _log_reader() -> None:
+        try:
+            for line in iter(proc.stderr.readline, b""):  # type: ignore[union-attr]
+                text = line.decode("utf-8", "replace").rstrip()
+                if not text:
+                    continue
+                try:
+                    log_fh.write(text + "\n")
+                    log_fh.flush()
+                except Exception:  # noqa: BLE001
+                    pass
+        except Exception:  # noqa: BLE001
+            pass
+
+    threading.Thread(target=_log_reader, daemon=True).start()
 
     q: "queue.Queue[Optional[bytes]]" = queue.Queue()
 
@@ -805,7 +901,12 @@ def _stream_synthesize(
                 if not parsed:
                     task.add_log("跳过一段无法解析的音频块", "warn")
                 continue
-            _write_wav(out_paths[produced], parsed[0], parsed[1])
+            fmt, pcm = parsed
+            pcm = _clean_pcm(pcm, fmt[0] * max(1, fmt[2] // 8))
+            pcm = _trim_edge_silence(pcm, fmt)
+            if not pcm:
+                continue
+            _write_wav(out_paths[produced], fmt, pcm)
             produced += 1
 
     eof = False
@@ -832,8 +933,12 @@ def _stream_synthesize(
         if first >= 0 and produced < len(out_paths):
             parsed = _parse_wav_block(bytes(buf[first:]))
             if parsed:
-                _write_wav(out_paths[produced], parsed[0], parsed[1])
-                produced += 1
+                fmt, pcm = parsed
+                pcm = _clean_pcm(pcm, fmt[0] * max(1, fmt[2] // 8))
+                pcm = _trim_edge_silence(pcm, fmt)
+                if pcm:
+                    _write_wav(out_paths[produced], fmt, pcm)
+                    produced += 1
 
     try:
         rc = proc.wait(timeout=20)
