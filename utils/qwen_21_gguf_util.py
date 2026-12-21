@@ -211,37 +211,43 @@ class QwenImage21Util(SdCppUtil):
         from PIL import ImageFilter
 
         refs: List[Image.Image] = []
-        if mark is not None:
-            if isinstance(mark, (str, Path)):
-                refs.append(Image.open(mark).convert("RGB"))
-            else:
-                refs.append(mark.convert("RGB"))
-        else:
-            if isinstance(image, (str, Path)):
-                refs.append(Image.open(image).convert("RGB"))
-            else:
-                refs.append(image.convert("RGB"))
 
-        if mask is not None:
-            if isinstance(mask, (str, Path)):
-                refs.append(Image.open(mask).convert("L"))
-            else:
-                refs.append(mask.convert("L"))
+        def _load_rgb(src) -> Image.Image:
+            img = Image.open(src) if isinstance(src, (str, Path)) else src
+            return img.convert("RGB")
+
+        # 参考图选择（决定模型"看到"什么）：
+        # - 有 mark（原图 + 红框标注）时只喂它。模型能理解"红框是标注、不要画出来"；
+        #   而黑底白块的二值 mask 会被当成画面内容，直接在框内刷出一整块色块
+        #   （实拍事故：白框区域被渲染成品红色块）。
+        # - mask 只用于合成（mask 外回贴原图），或作为无 mark 时老调用方的第二张参考图。
+        if mark is not None:
+            refs.append(_load_rgb(mark))
+        else:
+            refs.append(_load_rgb(image))
+            if mask is not None:
+                refs.append(_load_rgb(mask))
+
+        if mark is not None:
+            style_desc = (
+                "the red rectangle outlines"
+                if mask is not None
+                else {
+                    "circle": "the red circles",
+                    "paint": "the painted strokes",
+                }.get(annotation_style, "the marked regions")
+            )
+            full_prompt = (
+                f"In the provided image, {style_desc} are annotation marks indicating the regions to edit. "
+                "The annotation marks themselves must NOT appear in the output image. "
+                f"Modify ONLY the marked regions as instructed: {prompt}. "
+                "Keep everything else exactly unchanged, including details, texture and colors."
+            )
+        else:
             full_prompt = (
                 "The first image is the original image. The second image is a binary mask "
                 f"(white areas indicate the regions to edit). Edit ONLY the masked regions as instructed: {prompt}. "
                 "Keep everything outside the mask unchanged."
-            )
-        else:
-            style_desc = {
-                "circle": "the red circles",
-                "paint": "the painted strokes",
-            }.get(annotation_style, "the marked regions")
-            full_prompt = (
-                f"In the provided image, {style_desc} are annotation marks indicating the regions to edit. "
-                f"The annotation marks themselves must NOT appear in the output image. "
-                f"Modify ONLY the marked regions as instructed: {prompt}. "
-                "Keep everything else exactly unchanged, including details, texture and colors."
             )
 
         result = self.generate(

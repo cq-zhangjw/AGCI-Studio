@@ -184,6 +184,33 @@ def list_outputs(
     return {"runs": _attach_marks(runs[:limit]), "total": total}
 
 
+@router.get("/{stamp}/log")
+def output_log(stamp: str):
+    """单批次的运行记录：input_prompt.txt（尺寸/步数/耗时/合成参数）+ 产物清单。
+
+    任务内存里的实时日志走 /api/tasks/{id}；这里给历史记录一个不依赖任务生命周期的兜底。
+    """
+    if not _STAMP_RE.match(stamp):
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "无效批次"})
+    run_dir = config.OUTPUT_DIR / stamp
+    if not run_dir.is_dir():
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "批次不存在"})
+    lines = [f"# {stamp}"]
+    prompt_file = run_dir / "input_prompt.txt"
+    if prompt_file.is_file():
+        try:
+            lines.append("")
+            lines.extend(prompt_file.read_text(encoding="utf-8").strip().splitlines())
+        except Exception:  # noqa: BLE001
+            pass
+    files = sorted(p.name for p in run_dir.iterdir() if p.is_file())
+    if files:
+        lines.append("")
+        lines.append("[files]")
+        lines.extend(f"- {name}" for name in files)
+    return {"stamp": stamp, "lines": lines}
+
+
 def _read_marks(stamp: str):
     """读取图像精修的标注存档（框坐标 + 描述 + 用户手写提示词）。"""
     path = config.OUTPUT_DIR / stamp / "marks.json"

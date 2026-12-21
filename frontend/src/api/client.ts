@@ -151,6 +151,10 @@ export const api = {
     request<{ ok: boolean }>(`/api/gallery/${stamp}/${encodeURIComponent(image)}`, { method: 'DELETE' }),
   deleteTask: (id: string) => request<{ ok: boolean }>(`/api/tasks/${id}`, { method: 'DELETE' }),
 
+  /** 单批次运行记录（历史记录兜底日志：参数 + 产物清单） */
+  outputLog: (stamp: string) =>
+    getJSON<{ stamp: string; lines: string[] }>(`/api/outputs/${encodeURIComponent(stamp)}/log`),
+
   // ---- 一键环境配置 ----
   setupCheck: (key: string) =>
     getJSON<{ key: string; label: string; kind: string; ready: boolean; missing: string[] }>(

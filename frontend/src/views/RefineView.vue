@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, assetUrl } from '@/api/client'
 import Badge from '@/components/Badge.vue'
 import BeforeAfterSlider from '@/components/BeforeAfterSlider.vue'
+import LogModal from '@/components/LogModal.vue'
 import { useI18n } from '@/i18n'
 import { useTaskStore } from '@/stores/task'
 import type { OutputRun } from '@/types'
@@ -286,7 +287,43 @@ async function buildMask(): Promise<Blob | null> {
   return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
 }
 
-// ---- 提交 ----
+// ---- 标注参考图：原图 + 红框描边，框线画在遮罩外沿之外 ----
+// 只把黑白 mask 喂给模型时，模型会把白块当成画面内容整块刷成色块（紫块事故），
+// 因此改用"红框标注图"引导；框线落在 mask 之外，合成回贴后必然被原图覆盖，不会残留。
+async function buildMark(file: File): Promise<Blob | null> {
+  const el = imageEl.value
+  const w = el?.naturalWidth || 0
+  const h = el?.naturalHeight || 0
+  if (!w || !h) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  let bitmap: ImageBitmap | null = null
+  try {
+    bitmap = await createImageBitmap(file)
+    ctx.drawImage(bitmap, 0, 0, w, h)
+  } catch {
+    if (el) ctx.drawImage(el, 0, 0, w, h)
+  } finally {
+    bitmap?.close?.()
+  }
+  const lw = Math.max(4, Math.round(Math.min(w, h) * 0.004))
+  // 遮罩外扩量 + 线宽，保证红框整体落在 mask 白区之外
+  const pad = Math.round(Math.min(w, h) * 0.006) + lw
+  ctx.strokeStyle = '#ff0000'
+  ctx.lineWidth = lw
+  for (const m of marks.value) {
+    ctx.strokeRect(
+      m.x * w - pad,
+      m.y * h - pad,
+      Math.min(w - (m.x * w - pad), m.w * w + pad * 2),
+      Math.min(h - (m.y * h - pad), m.h * h + pad * 2),
+    )
+  }
+  return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+}
 async function submit() {
   const file = imageFile.value
   if (!file) {
@@ -306,6 +343,9 @@ async function submit() {
     if (marks.value.length) {
       const mask = await buildMask()
       if (mask) fd.append('mask', new File([mask], 'mask.png', { type: 'image/png' }), 'mask.png')
+      // 红框标注图：给模型"改哪儿"的视觉引导；mask 只负责合成
+      const mark = await buildMark(file)
+      if (mark) fd.append('mark', new File([mark], 'mark.png', { type: 'image/png' }), 'mark.png')
     }
     fd.append('prompt', promptText.value.trim())
     fd.append('model', MODEL_ID)
@@ -407,6 +447,58 @@ function openRun(run: OutputRun, img: string) {
   error.value = ''
   // 历史记录：默认前后对比；想看/继续改标注切「标注」
   viewMode.value = resultUrl.value && histSourceUrl.value ? 'compare' : 'mark'
+}
+
+// ---- 历史操作：运行记录 / 删除 ----
+const logOpen = ref(false)
+const logTaskId = ref<string | null>(null)
+const logLines = ref<string[] | null>(null)
+/** 两段式删除确认：第一次点击变红提示，再点执行（避免误删） */
+const delKey = ref('')
+
+/** 清掉当前回看的内容，但保留本地正在编辑的上传图 */
+function clearViewer() {
+  histSourceUrl.value = ''
+  resultUrl.value = ''
+  marks.value = []
+  activeMarkId.value = null
+  drawing.value = null
+  activeRunKey.value = ''
+  syncAnnotated()
+}
+
+async function openLog(run: OutputRun) {
+  logTaskId.value = (run as { task_id?: string | null }).task_id ?? null
+  logLines.value = null
+  logOpen.value = true
+  // 任务内存日志随重启丢失，历史批次回落到批次内 input_prompt.txt + 产物清单
+  if (!logTaskId.value) {
+    try {
+      const res = await api.outputLog(run.stamp)
+      logLines.value = res.lines
+    } catch (e) {
+      logLines.value = [String((e as Error).message || e)]
+    }
+  }
+}
+
+async function askDelete(run: OutputRun) {
+  const key = run.stamp
+  if (delKey.value !== key) {
+    delKey.value = key
+    window.setTimeout(() => {
+      if (delKey.value === key) delKey.value = ''
+    }, 4000)
+    return
+  }
+  delKey.value = ''
+  try {
+    await api.deleteImage(run.stamp, run.images[0])
+    if (activeRunKey.value === runKey(run, run.images[0])) clearViewer()
+    await loadHistory()
+  } catch (e) {
+    error.value = String((e as Error).message || e)
+  }
 }
 
 function fmtTime(iso?: string): string {
@@ -594,13 +686,15 @@ onBeforeUnmount(() => {
 
         <div v-if="!runs.length && !pendingTask" class="side-empty">{{ loadingHistory ? '…' : t('refine.historyEmpty') }}</div>
 
-        <button
+        <div
           v-for="run in runs"
           :key="run.stamp"
           class="run"
-          type="button"
+          role="button"
+          tabindex="0"
           :class="{ active: activeRunKey === runKey(run, run.images[0]) }"
           @click="openRun(run, run.images[0])"
+          @keydown.enter="openRun(run, run.images[0])"
         >
           <img class="run-thumb" :src="`${assetUrl(`${run.path}/${run.images[0]}`)}?t=${run.stamp}`" alt="" loading="lazy" />
           <div class="run-info">
@@ -609,8 +703,22 @@ onBeforeUnmount(() => {
             </div>
             <div class="run-prompt">{{ run.prompt }}</div>
           </div>
-        </button>
+          <div class="run-ops">
+            <button class="op" type="button" :title="t('refine.viewLog')" @click.stop="openLog(run)">≡</button>
+            <button
+              class="op"
+              type="button"
+              :class="{ danger: delKey === run.stamp }"
+              :title="delKey === run.stamp ? t('refine.deleteConfirm') : t('refine.delete')"
+              @click.stop="askDelete(run)"
+            >
+              {{ delKey === run.stamp ? '!' : '🗑' }}
+            </button>
+          </div>
+        </div>
       </div>
+
+      <LogModal v-model="logOpen" :task-id="logTaskId" :lines="logLines" />
     </aside>
   </div>
 </template>
@@ -999,6 +1107,42 @@ onBeforeUnmount(() => {
 }
 .run.pending {
   cursor: default;
+}
+.run-ops {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.run {
+  position: relative;
+}
+.run:hover .run-ops,
+.run:focus-within .run-ops {
+  opacity: 1;
+}
+.op {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.op:hover {
+  color: var(--text);
+  border-color: var(--primary);
+}
+.op.danger {
+  color: #fff;
+  background: #ef4444;
+  border-color: #ef4444;
 }
 .run-thumb {
   width: 56px;

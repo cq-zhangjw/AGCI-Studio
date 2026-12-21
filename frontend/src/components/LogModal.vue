@@ -14,6 +14,8 @@ const props = defineProps<{
   task?: TaskDetail | null
   /** 任务 ID（无 task 对象时按 ID 拉取日志） */
   taskId?: string | null
+  /** 现成日志行（历史批次无任务 ID 时，由调用方拉 /api/outputs/{stamp}/log 传入） */
+  lines?: string[] | null
 }>()
 
 const emit = defineEmits<{
@@ -39,6 +41,12 @@ async function loadLogs() {
   // 已加载任务：直接用其内存日志
   if (props.task && Array.isArray(props.task.logs)) {
     logs.value = props.task.logs
+    await scrollToBottom()
+    return
+  }
+  // 调用方已备好日志（历史批次兜底）：直接展示
+  if (Array.isArray(props.lines)) {
+    logs.value = props.lines
     await scrollToBottom()
     return
   }
@@ -83,6 +91,14 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) loadLogs()
+  },
+)
+
+// 兜底日志是异步拉回来的：任务 ID / 日志行到达后重新载入
+watch(
+  () => [props.taskId, props.lines],
+  () => {
+    if (props.modelValue && Array.isArray(props.lines)) loadLogs()
   },
 )
 </script>
