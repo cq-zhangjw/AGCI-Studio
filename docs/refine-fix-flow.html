@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN" style="margin:0;padding:0;">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>图像精修 · 坐标到复原的闭环（示意）</title>
+</head>
+<body style="margin:0;padding:16px;background:#F4F3EE;font-family:'Roboto','PingFang SC','Segoe UI',Arial,sans-serif;color:#1A1B1C;box-sizing:border-box;">
+
+<div style="max-width:980px;margin:0 auto;background:#FFFFFF;border:1px solid #E4E3DD;border-radius:16px;padding:18px 18px 14px;box-sizing:border-box;">
+
+  <div style="font-size:16px;font-weight:600;">图像精修：坐标 → 遮罩 → 复原 的闭环</div>
+  <div style="font-size:12px;color:#6B7280;margin-top:4px;">结构示意（非界面截图）。节点为该模式的真实数据路径，修复项为本次改动。</div>
+
+  <!-- 主链路 SVG -->
+  <svg viewBox="0 0 940 210" width="100%" role="img" aria-label="图像精修数据链路" style="display:block;margin:16px 0 6px;">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#9AA4B2"/>
+      </marker>
+    </defs>
+
+    <!-- 行 1 -->
+    <g font-size="11.5" fill="#1A1B1C">
+      <!-- 1 -->
+      <rect x="10" y="30" width="140" height="58" rx="12" fill="#EEF3FA" stroke="#C9D8EC"/>
+      <text x="80" y="52" text-anchor="middle" font-weight="600">① 拖拽框选</text>
+      <text x="80" y="70" text-anchor="middle" fill="#6B7280">相对 .img-wrap 归一化</text>
+      <text x="80" y="82" text-anchor="middle" fill="#6B7280">x,y,w,h ∈ [0,1]</text>
+
+      <line x1="152" y1="59" x2="186" y2="59" stroke="#9AA4B2" stroke-width="1.4" marker-end="url(#ar)"/>
+
+      <!-- 2 -->
+      <rect x="188" y="30" width="150" height="58" rx="12" fill="#EEF3FA" stroke="#C9D8EC"/>
+      <text x="263" y="52" text-anchor="middle" font-weight="600">② 描述回填提示词</text>
+      <text x="263" y="70" text-anchor="middle" fill="#6B7280">弹窗输入 → ①…② 逐条</text>
+      <text x="263" y="82" text-anchor="middle" fill="#6B7280">多框可叠加</text>
+
+      <line x1="340" y1="59" x2="374" y2="59" stroke="#9AA4B2" stroke-width="1.4" marker-end="url(#ar)"/>
+
+      <!-- 3 -->
+      <rect x="376" y="30" width="150" height="58" rx="12" fill="#EEF3FA" stroke="#C9D8EC"/>
+      <text x="451" y="52" text-anchor="middle" font-weight="600">③ 生成二值遮罩</text>
+      <text x="451" y="70" text-anchor="middle" fill="#6B7280">fillRect + 外扩 0.6%</text>
+      <text x="451" y="82" text-anchor="middle" fill="#6B7280">白=可改 黑=锁定</text>
+
+      <line x1="528" y1="59" x2="562" y2="59" stroke="#9AA4B2" stroke-width="1.4" marker-end="url(#ar)"/>
+
+      <!-- 4 -->
+      <rect x="564" y="30" width="176" height="58" rx="12" fill="#E9F0FA" stroke="#B9CCE6"/>
+      <text x="652" y="52" text-anchor="middle" font-weight="600">④ precise_edit</text>
+      <text x="652" y="70" text-anchor="middle" fill="#6B7280">原图 + 遮罩双参考</text>
+      <text x="652" y="82" text-anchor="middle" fill="#6B7280">composite 回贴 feather 20</text>
+
+      <line x1="742" y1="59" x2="776" y2="59" stroke="#9AA4B2" stroke-width="1.4" marker-end="url(#ar)"/>
+
+      <!-- 5 -->
+      <rect x="778" y="30" width="152" height="58" rx="12" fill="#E9F0FA" stroke="#B9CCE6"/>
+      <text x="854" y="52" text-anchor="middle" font-weight="600">⑤ 存档</text>
+      <text x="854" y="70" text-anchor="middle" fill="#6B7280">output_01.png</text>
+      <text x="854" y="82" text-anchor="middle" fill="#6B7280">marks.json（框+文案）</text>
+    </g>
+
+    <!-- 回流箭头 -->
+    <path d="M854,92 L854,120 L80,120 L80,96" fill="none" stroke="#9AA4B2" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+    <text x="460" y="138" text-anchor="middle" font-size="11" fill="#6B7280">⑥ 点历史：/api/outputs 回传 marks → 复原框、编号、描述；before 取该记录 _input_original.png</text>
+
+    <!-- 底注 -->
+    <text x="14" y="172" font-size="11" fill="#6B7280">关键约束：遮罩外像素由 composite 回贴原图，故“未标注区域零漂移”是可验证事实，不是近似。</text>
+    <text x="14" y="192" font-size="11" fill="#6B7280">模型：仅 qwen-image-2.1（不走 flux 参考图分支）；排队与文生图共用同一队列。</text>
+  </svg>
+
+  <div style="height:1px;background:#E4E3DD;margin:6px 0 14px;"></div>
+
+  <!-- 四项修复 -->
+  <div style="display:flex;gap:12px;flex-wrap:wrap;">
+
+    <div style="flex:1 1 300px;min-width:0;background:#FAFAF7;border:1px solid #E4E3DD;border-radius:12px;padding:12px;box-sizing:border-box;">
+      <div style="font-size:12.5px;font-weight:600;">1 · 点击位置与标记错位</div>
+      <div style="font-size:12px;color:#6B7280;margin-top:6px;line-height:1.55;">
+        原因：标记层铺满 <b>.figure</b>，坐标却按 <b>&lt;img&gt;</b> 的 rect 算，<b>object-fit:contain</b> 留白造成横向右偏。<br/>
+        改法：加 <b>.img-wrap</b> 紧贴图片，img 盒=显示尺寸，标记层 <b>inset:0</b> 相对它定位。
+      </div>
+      <div style="margin-top:8px;font-size:12px;font-weight:600;color:#2E7D5B;">实测：拖 30%~55% / 35%~65%，读回误差 dx=dy=dw=dh=0</div>
+    </div>
+
+    <div style="flex:1 1 300px;min-width:0;background:#FAFAF7;border:1px solid #E4E3DD;border-radius:12px;padding:12px;box-sizing:border-box;">
+      <div style="font-size:12.5px;font-weight:600;">2 · 圆点 or 框选</div>
+      <div style="font-size:12px;color:#6B7280;margin-top:6px;line-height:1.55;">
+        结论：<b>框选更合适</b>。精修问的是“改哪一片”，点无法表达范围；<br/>
+        矩形还能直接转成遮罩，边缘可控。圆点只留在“点位微调”这类窄场景。<br/>
+        现实现：拖拽成框，位移 &lt;1.2% 视为单击并落 8% 小框，兼容两者。
+      </div>
+    </div>
+
+    <div style="flex:1 1 300px;min-width:0;background:#FAFAF7;border:1px solid #E4E3DD;border-radius:12px;padding:12px;box-sizing:border-box;">
+      <div style="font-size:12.5px;font-weight:600;">3 · 原图 / 结果对比</div>
+      <div style="font-size:12px;color:#6B7280;margin-top:6px;line-height:1.55;">
+        换成图像放大页同款 <b>BeforeAfterSlider</b> 滑块拖动对比，并补 <b>srcOf()</b> 让 blob:/data:/http 直通<br/>
+        （原先走 assetUrl 会把 blob 拼坏）。另加「对比 / 标注」切换。
+      </div>
+    </div>
+
+    <div style="flex:1 1 300px;min-width:0;background:#FAFAF7;border:1px solid #E4E3DD;border-radius:12px;padding:12px;box-sizing:border-box;">
+      <div style="font-size:12.5px;font-weight:600;">4 · 复原原图与标记</div>
+      <div style="font-size:12px;color:#6B7280;margin-top:6px;line-height:1.55;">
+        before 改为优先取该记录 <b>_input_original.png</b>，不再用本地已上传图（这才是“两张一样”的根源）。<br/>
+        标注写入 <b>marks.json</b>，<b>/api/outputs</b> 回传 marks，点历史自动复原框、编号与描述。
+      </div>
+      <div style="margin-top:8px;font-size:12px;font-weight:600;color:#2E7D5B;">实测：复原两框 0.300/0.350/0.250/0.300、0.380/0.793/0.080/0.080，与存档一致</div>
+    </div>
+
+  </div>
+
+  <div style="margin-top:12px;font-size:11.5px;color:#6B7280;">
+    附带修掉一个隐性 bug：任务终态靠 store 原地合并，引用不变导致 watch 收不到 succeeded，画布停在标注态——已加 deep。
+  </div>
+
+</div>
+</body>
+</html>
