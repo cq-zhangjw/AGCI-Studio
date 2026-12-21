@@ -18,6 +18,10 @@ const FEATHER = 20
 /** 框选小于该比例（占短边）视为单击，落地一个默认小框 */
 const CLICK_BOX = 0.08
 const MIN_DRAG = 0.012
+/** 框缩放的最小尺寸（归一化） */
+const MIN_SIZE = 0.02
+
+type ResizeDir = 'nw' | 'ne' | 'sw' | 'se'
 
 interface Mark {
   id: number
@@ -271,6 +275,71 @@ function onMarkUp(e: PointerEvent, m: Mark) {
   // 没有位移 = 单击，打开描述编辑器
   if (!mv.moved) openEditor(m.id)
   e.stopPropagation()
+}
+
+// ---- 角点手柄：调整框大小 ----
+const RESIZE_DIRS: ResizeDir[] = ['nw', 'ne', 'sw', 'se']
+const resizing = ref<{
+  id: number
+  sx: number
+  sy: number
+  ox: number
+  oy: number
+  ow: number
+  oh: number
+  dir: ResizeDir
+} | null>(null)
+
+function onResizeDown(e: PointerEvent, m: Mark, dir: ResizeDir) {
+  if (!canAnnotate.value) return
+  e.stopPropagation()
+  e.preventDefault()
+  closeEditor()
+  resizing.value = { id: m.id, sx: e.clientX, sy: e.clientY, ox: m.x, oy: m.y, ow: m.w, oh: m.h, dir }
+  ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+}
+
+function onResizeMove(e: PointerEvent) {
+  const rz = resizing.value
+  if (!rz) return
+  e.stopPropagation()
+  const el = imageEl.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (!rect.width || !rect.height) return
+  const m = marks.value.find((x) => x.id === rz.id)
+  if (!m) return
+  const dx = (e.clientX - rz.sx) / rect.width
+  const dy = (e.clientY - rz.sy) / rect.height
+  let { ox: x, oy: y, ow: w, oh: h } = rz
+  if (rz.dir.includes('e')) w = Math.min(Math.max(MIN_SIZE, rz.ow + dx), 1 - rz.ox)
+  if (rz.dir.includes('s')) h = Math.min(Math.max(MIN_SIZE, rz.oh + dy), 1 - rz.oy)
+  if (rz.dir.includes('w')) {
+    const nx = Math.min(Math.max(0, rz.ox + dx), rz.ox + rz.ow - MIN_SIZE)
+    w = rz.ox + rz.ow - nx
+    x = nx
+  }
+  if (rz.dir.includes('n')) {
+    const ny = Math.min(Math.max(0, rz.oy + dy), rz.oy + rz.oh - MIN_SIZE)
+    h = rz.oy + rz.oh - ny
+    y = ny
+  }
+  m.x = x
+  m.y = y
+  m.w = w
+  m.h = h
+}
+
+function onResizeUp() {
+  const rz = resizing.value
+  resizing.value = null
+  if (!rz) return
+  const m = marks.value.find((x) => x.id === rz.id)
+  if (!m) return
+  m.x = Math.round(m.x * 1e6) / 1e6
+  m.y = Math.round(m.y * 1e6) / 1e6
+  m.w = Math.round(m.w * 1e6) / 1e6
+  m.h = Math.round(m.h * 1e6) / 1e6
 }
 
 function closeEditor() {
@@ -668,7 +737,7 @@ onBeforeUnmount(() => {
                 :key="m.id"
                 type="button"
                 class="mk"
-                :class="{ active: activeMarkId === m.id, moving: moving?.id === m.id }"
+                :class="{ active: activeMarkId === m.id, moving: moving?.id === m.id, resizing: resizing?.id === m.id }"
                 :style="{ left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.w * 100 + '%', height: m.h * 100 + '%' }"
                 @pointerdown="onMarkDown($event, m)"
                 @pointermove="onMarkMove"
@@ -676,6 +745,18 @@ onBeforeUnmount(() => {
                 @pointercancel="onMarkUp($event, m)"
               >
                 <span class="idx">{{ i + 1 }}</span>
+                <template v-if="canAnnotate">
+                  <span
+                    v-for="d in RESIZE_DIRS"
+                    :key="d"
+                    class="hdl"
+                    :class="'hdl-' + d"
+                    @pointerdown="onResizeDown($event, m, d)"
+                    @pointermove="onResizeMove"
+                    @pointerup="onResizeUp"
+                    @pointercancel="onResizeUp"
+                  ></span>
+                </template>
               </button>
               <div
                 v-if="drawing"
@@ -719,21 +800,23 @@ onBeforeUnmount(() => {
       <!-- 提示词条 -->
       <div class="prompt-bar">
         <div class="prompt-box">
-          <textarea
-            v-model="promptText"
-            rows="2"
-            :placeholder="t('refine.promptPlaceholder')"
-            @keydown.enter.meta.prevent="submit"
-            @keydown.enter.ctrl.prevent="submit"
-          ></textarea>
+          <div class="ta-row">
+            <textarea
+              v-model="promptText"
+              rows="2"
+              :placeholder="t('refine.promptPlaceholder')"
+              @keydown.enter.meta.prevent="submit"
+              @keydown.enter.ctrl.prevent="submit"
+            ></textarea>
+            <button class="send" type="button" :disabled="busy" :title="t('refine.send')" @click="submit">
+              {{ busy ? '…' : '↑' }}
+            </button>
+          </div>
           <div class="prompt-meta">
             <span v-if="marks.length" class="chip">{{ t('refine.markCount', { n: marks.length }) }}</span>
             <span v-if="store.activeCount > 0" class="queue">{{ t('refine.queueHint') }}</span>
           </div>
         </div>
-        <button class="send" type="button" :disabled="busy" :title="t('refine.send')" @click="submit">
-          {{ busy ? '…' : '↑' }}
-        </button>
       </div>
       <div v-if="error" class="error">{{ error }}</div>
       <input ref="fileInput" class="hidden-input" type="file" accept="image/*" @change="onFileChange" />
@@ -987,6 +1070,44 @@ onBeforeUnmount(() => {
   opacity: 0.85;
   border-color: #f59e0b;
 }
+.mk.resizing {
+  border-color: #f59e0b;
+}
+/* 四角缩放手柄 */
+.hdl {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #fff;
+  border: 2px solid #ef4444;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+  touch-action: none;
+}
+.hdl-nw {
+  left: -5px;
+  top: -5px;
+  cursor: nwse-resize;
+}
+.hdl-ne {
+  right: -5px;
+  top: -5px;
+  cursor: nesw-resize;
+}
+.hdl-sw {
+  left: -5px;
+  bottom: -5px;
+  cursor: nesw-resize;
+}
+.hdl-se {
+  right: -5px;
+  bottom: -5px;
+  cursor: nwse-resize;
+}
+.mk.active .hdl {
+  border-color: #f59e0b;
+}
 .mk.drawing {
   border-style: dashed;
   background: rgba(239, 68, 68, 0.08);
@@ -994,17 +1115,19 @@ onBeforeUnmount(() => {
 }
 .idx {
   position: absolute;
-  top: -9px;
-  left: -9px;
-  min-width: 18px;
-  height: 18px;
+  top: 2px;
+  left: 2px;
+  z-index: 2;
+  min-width: 17px;
+  height: 17px;
   padding: 0 4px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #ef4444;
   color: #fff;
   font-size: 11px;
-  line-height: 18px;
+  line-height: 17px;
   text-align: center;
+  pointer-events: none;
   font-family: var(--font-mono);
 }
 .mk.active .idx {
@@ -1074,6 +1197,12 @@ onBeforeUnmount(() => {
   gap: 10px;
   flex-shrink: 0;
 }
+/* 输入行：textarea 与方形发送按钮同排，按钮垂直居中 */
+.ta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .prompt-box {
   flex: 1;
   min-width: 0;
@@ -1083,6 +1212,8 @@ onBeforeUnmount(() => {
   padding: 8px 10px 6px;
 }
 .prompt-box textarea {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   border: none;
   background: transparent;
@@ -1111,15 +1242,19 @@ onBeforeUnmount(() => {
   color: var(--warn);
 }
 .send {
-  width: 54px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--gradient-brand);
   color: #fff;
-  font-size: 20px;
+  font-size: 17px;
+  line-height: 1;
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.28);
   transition: filter 0.15s;
 }
 .send:hover {
