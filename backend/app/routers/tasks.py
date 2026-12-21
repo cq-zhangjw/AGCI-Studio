@@ -157,6 +157,7 @@ async def submit_edit(
     feather: int = Form(20),
     model: str = Form("qwen-image-2.1"),
     mode: str = Form("edit"),  # edit = 全图/多图编辑；refine = 图像精修（标注局部），用于历史隔离
+    marks: Optional[str] = Form(None),  # 精修标注存档（JSON：user + marks[]），随产物落盘供历史复原
     width: Optional[int] = Form(None),
     height: Optional[int] = Form(None),
 ):
@@ -198,6 +199,7 @@ async def submit_edit(
             "prompt": prompt,
             "model": model,
             "mode": mode,
+            "marks": marks,
             "annotation_style": annotation_style,
             "num_inference_steps": num_inference_steps,
             "seed": seed,

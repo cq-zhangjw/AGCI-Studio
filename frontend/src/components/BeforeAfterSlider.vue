@@ -16,6 +16,11 @@ const container = ref<HTMLElement | null>(null)
 const pos = ref(50)
 let dragging = false
 
+/** 本地预览（blob:/data:）直通，服务端相对路径再补 API 前缀 */
+function srcOf(v: string): string {
+  return /^(https?:|blob:|data:)/.test(v) ? v : assetUrl(v)
+}
+
 // 外部控制滑块位置（带入原图→最右；任务完成→回中间）
 function setPos(p: number) {
   pos.value = Math.min(100, Math.max(0, p))
@@ -68,9 +73,9 @@ function onUp() {
     @pointerup="onUp"
     @pointercancel="onUp"
   >
-    <img v-if="after" class="ba-img ba-after" :src="assetUrl(after)" alt="after" draggable="false" @load="onAfterLoad" />
+    <img v-if="after" class="ba-img ba-after" :src="srcOf(after)" alt="after" draggable="false" @load="onAfterLoad" />
     <div class="ba-before-wrap" :style="{ clipPath: `inset(0 ${100 - pos}% 0 0)` }">
-      <img class="ba-img ba-before" :src="assetUrl(before)" alt="before" draggable="false" @load="onBeforeLoad" />
+      <img class="ba-img ba-before" :src="srcOf(before)" alt="before" draggable="false" @load="onBeforeLoad" />
     </div>
     <div v-if="after" class="ba-divider" :style="{ left: pos + '%' }">
       <span class="ba-handle">⟨⟩</span>

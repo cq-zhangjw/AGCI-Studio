@@ -1,6 +1,7 @@
 """历史输出画廊接口。"""
 
 import datetime
+import json
 import re
 from pathlib import Path
 from typing import Optional
@@ -138,7 +139,7 @@ def list_outputs(
 
     # 2) 遗留 outputs/ 批次（未收编；无类型标记，type 过滤时跳过）
     if types:
-        return {"runs": runs[:limit], "total": total}
+        return {"runs": _attach_marks(runs[:limit]), "total": total}
     output_dir = config.OUTPUT_DIR
     if output_dir.is_dir():
         unpinned_all = get_gallery_store().unpinned_set()
@@ -180,10 +181,26 @@ def list_outputs(
             )
             if len(runs) >= limit:
                 break
-    return {"runs": runs[:limit], "total": total}
+    return {"runs": _attach_marks(runs[:limit]), "total": total}
 
 
-def _stamp_to_iso(stamp: str) -> str:
+def _read_marks(stamp: str):
+    """读取图像精修的标注存档（框坐标 + 描述 + 用户手写提示词）。"""
+    path = config.OUTPUT_DIR / stamp / "marks.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _attach_marks(runs: list[dict]) -> list[dict]:
+    for run in runs:
+        stamp = run.get("stamp")
+        if stamp:
+            run["marks"] = _read_marks(str(stamp))
+    return runs
     try:
         dt = datetime.datetime.strptime(stamp, "%Y%m%d_%H%M%S")
         return dt.isoformat(timespec="seconds")

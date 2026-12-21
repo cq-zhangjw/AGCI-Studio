@@ -1,4 +1,4 @@
-export type Messages = Record<string, string>
+﻿export type Messages = Record<string, string>
 
 const zh: Messages = {
   // 应用与导航
@@ -46,6 +46,9 @@ const zh: Messages = {
   'refine.historyEmpty': '暂无精修记录',
   'refine.running': '精修中…',
   'refine.original': '原图',
+  'refine.compareTip': '拖动分割线对比原图与结果',
+  'refine.compare': '对比',
+  'refine.annotate': '标注',
   'refine.result': '结果',
   'refine.errNotImage': '请选择图片文件',
   'refine.errMarkText': '请填写这处要修改的内容',
@@ -421,6 +424,9 @@ const en: Messages = {
   'refine.historyEmpty': 'No refine records yet',
   'refine.running': 'Refining…',
   'refine.original': 'Original',
+  'refine.compareTip': 'Drag the divider to compare original and result',
+  'refine.compare': 'Compare',
+  'refine.annotate': 'Marks',
   'refine.result': 'Result',
   'refine.errNotImage': 'Please choose an image file',
   'refine.errMarkText': 'Describe what to change in this area',
@@ -779,6 +785,9 @@ const ja: Messages = {
   'refine.historyEmpty': 'リファイン履歴はまだありません',
   'refine.running': 'リファイン中…',
   'refine.original': '元画像',
+  'refine.compareTip': '境界線をドラッグして元画像と結果を比較',
+  'refine.compare': '比較',
+  'refine.annotate': 'マーク',
   'refine.result': '結果',
   'refine.errNotImage': '画像ファイルを選択してください',
   'refine.errMarkText': 'この領域の修正内容を入力してください',

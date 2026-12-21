@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 图像 · 文生图 | 文本生成图片 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 / Turbo、FLUX.2 Klein 9B、FLUX.3 Klein、MOSS-Image Base / SFT、Z-Image / Turbo、LongCat-Image GGUF） |
 | 图像 · 编辑 / 多图融合 | 自然语言编辑、多图融合 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 标准、FLUX.2 Klein 9B、FLUX.3 Klein、LongCat-Image-Edit 参考图编辑；MOSS / Z-Image 不开放编辑） |
-| 图像 · 精修 | 图上标注 + 描述局部重绘（仅 Qwen-Image-2.1） | sd.cpp `sd-cli.exe`：原图 + 二值遮罩双参考 `precise_edit`，mask 外 `composite` 回贴原图（feather 20），未标注区域零漂移 |
+| 图像 · 精修 | 图上框选标注 + 描述局部重绘（仅 Qwen-Image-2.1） | sd.cpp `sd-cli.exe`：原图 + 二值遮罩双参考 `precise_edit`，mask 外 `composite` 回贴原图（feather 20），未标注区域零漂移；历史记录可「对比 / 标注」切换，标注框与描述随 `marks.json` 一并复原 |
 | 图像 · 扩图 | 按比例 / 方向外扩补全 | sd.cpp `sd-cli.exe` |
 | 图像 · 超分放大 | 2x / 3x / 4x 放大 | Real-ESRGAN ncnn-vulkan `realesrgan-ncnn-vulkan.exe`（Vulkan 子进程） |
 | 视频 · 文生视频 | 文本描述生成视频 | H3 ncnn-vulkan `h3-ncnn-vulkan.exe`（t2va） |

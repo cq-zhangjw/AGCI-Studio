@@ -175,8 +175,22 @@ def edit_image(task, image_path: Path, mark_path: Optional[Path], mask_path: Opt
     task.steps_per_second = _read_record(result["prompt_record"], "steps_per_second")
     task.model_load_seconds = _read_record(result["prompt_record"], "model_load_seconds")
     _tag_mode(result, p.get("mode"))
+    _save_marks(result, p.get("marks"))
     _copy_inputs_as_source(result, image_path, image_paths)
     return result["images"]
+
+
+def _save_marks(result: dict, marks_json: Optional[str]) -> None:
+    """把精修标注（框坐标 + 描述 + 用户手写提示词）存到产物目录，供历史回看复原。"""
+    if not marks_json:
+        return
+    run_dir = result.get("run_dir")
+    if not run_dir:
+        return
+    try:
+        Path(run_dir, "marks.json").write_text(marks_json, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _tag_mode(result: dict, mode: Optional[str]) -> None:

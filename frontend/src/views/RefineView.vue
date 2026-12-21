@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, assetUrl } from '@/api/client'
 import Badge from '@/components/Badge.vue'
+import BeforeAfterSlider from '@/components/BeforeAfterSlider.vue'
 import { useI18n } from '@/i18n'
 import { useTaskStore } from '@/stores/task'
 import type { OutputRun } from '@/types'
@@ -13,12 +14,17 @@ const store = useTaskStore()
 const MODEL_ID = 'qwen-image-2.1'
 const STEPS = 24
 const FEATHER = 20
+/** 框选小于该比例（占短边）视为单击，落地一个默认小框 */
+const CLICK_BOX = 0.08
+const MIN_DRAG = 0.012
 
 interface Mark {
   id: number
-  /** 相对图片宽/高的归一化坐标（0~1），窗口缩放不影响标注位置 */
-  nx: number
-  ny: number
+  /** 归一化矩形（左上角 + 宽高，0~1），与图片实际显示区域一致 */
+  x: number
+  y: number
+  w: number
+  h: number
   text: string
 }
 
@@ -35,21 +41,27 @@ const activeMarkId = ref<number | null>(null)
 const draftText = ref('')
 const draftEl = ref<HTMLTextAreaElement | null>(null)
 
+// 框选中的临时矩形（归一化）
+const drawing = ref<{ x: number; y: number; w: number; h: number } | null>(null)
+let dragStart: { x: number; y: number } | null = null
+let dragMoved = false
+
 const busy = ref(false)
 const error = ref('')
 const pendingId = ref('')
 const resultUrl = ref('')
-const showResult = ref(false)
-/** 历史记录带入的原图（用于结果对比） */
 const histSourceUrl = ref('')
 
 const runs = ref<OutputRun[]>([])
 const loadingHistory = ref(false)
 const activeRunKey = ref('')
 
-const beforeUrl = computed(() => imageUrl.value || histSourceUrl.value)
+// 历史回看时优先显示该记录的原图；本地新上传图会先清空 histSourceUrl
+const beforeUrl = computed(() => histSourceUrl.value || imageUrl.value)
 const afterUrl = computed(() => resultUrl.value)
-const canAnnotate = computed(() => !!imageUrl.value && !showResult.value && !busy.value)
+const canAnnotate = computed(() => !!imageFile.value && !busy.value)
+/** 视图：mark = 原图 + 标注框；compare = 前后对比滑块 */
+const viewMode = ref<'mark' | 'compare'>('mark')
 
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳']
 function labelOf(i: number): string {
@@ -85,14 +97,11 @@ function acceptFile(f: File) {
   marks.value = []
   activeMarkId.value = null
   resultUrl.value = ''
-  showResult.value = false
   histSourceUrl.value = ''
   activeRunKey.value = ''
+  drawing.value = null
+  viewMode.value = 'mark'
   syncAnnotated()
-  // 等图片解码后再允许标注（拿不到 naturalSize 时 mask 会画错）
-  nextTick(() => {
-    if (imageEl.value) imageEl.value.decode?.().catch(() => undefined)
-  })
 }
 
 function clearAll() {
@@ -102,24 +111,69 @@ function clearAll() {
   marks.value = []
   activeMarkId.value = null
   draftText.value = ''
+  drawing.value = null
   resultUrl.value = ''
-  showResult.value = false
   histSourceUrl.value = ''
   activeRunKey.value = ''
   error.value = ''
+  viewMode.value = 'mark'
   syncAnnotated()
 }
 
-// ---- 标注 ----
-function onCanvasClick(e: MouseEvent) {
-  if (!canAnnotate.value) return
+// ---- 框选标注 ----
+function relPoint(e: PointerEvent): { x: number; y: number } | null {
   const el = imageEl.value
-  if (!el) return
+  if (!el) return null
   const rect = el.getBoundingClientRect()
-  if (!rect.width || !rect.height) return
-  const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
-  const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height))
-  const mark: Mark = { id: ++markSeq, nx, ny, text: '' }
+  if (!rect.width || !rect.height) return null
+  return {
+    x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
+    y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)),
+  }
+}
+
+function onDown(e: PointerEvent) {
+  if (!canAnnotate.value || activeMarkId.value != null) return
+  const p = relPoint(e)
+  if (!p) return
+  dragStart = p
+  dragMoved = false
+  drawing.value = { x: p.x, y: p.y, w: 0, h: 0 }
+  ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+}
+
+function onMove(e: PointerEvent) {
+  if (!dragStart) return
+  const p = relPoint(e)
+  if (!p) return
+  const x = Math.min(dragStart.x, p.x)
+  const y = Math.min(dragStart.y, p.y)
+  const w = Math.abs(p.x - dragStart.x)
+  const h = Math.abs(p.y - dragStart.y)
+  if (w > MIN_DRAG || h > MIN_DRAG) dragMoved = true
+  drawing.value = { x, y, w, h }
+}
+
+function onUp() {
+  if (!dragStart) return
+  const box = drawing.value
+  dragStart = null
+  drawing.value = null
+  if (!box) return
+  let rect = box
+  if (!dragMoved || box.w < MIN_DRAG || box.h < MIN_DRAG) {
+    // 单击：以点击位置为中心放一个默认小框，方便标注小目标
+    const side = CLICK_BOX
+    const cx = box.x + box.w / 2
+    const cy = box.y + box.h / 2
+    rect = {
+      x: Math.min(1 - side, Math.max(0, cx - side / 2)),
+      y: Math.min(1 - side, Math.max(0, cy - side / 2)),
+      w: Math.min(side, 1),
+      h: Math.min(side, 1),
+    }
+  }
+  const mark: Mark = { id: ++markSeq, ...rect, text: '' }
   marks.value = [...marks.value, mark]
   openEditor(mark.id)
 }
@@ -135,8 +189,8 @@ function openEditor(id: number) {
 function closeEditor() {
   const id = activeMarkId.value
   if (id != null) {
-    // 空描述的新标记：关闭即丢弃，避免留下无意义圆圈
     const m = marks.value.find((x) => x.id === id)
+    // 空描述的新框：关闭即丢弃，避免留下无意义标记
     if (m && !m.text.trim()) marks.value = marks.value.filter((x) => x.id !== id)
   }
   activeMarkId.value = null
@@ -169,23 +223,29 @@ function removeActive() {
   if (activeMarkId.value != null) removeMark(activeMarkId.value)
 }
 
-// 把标注描述同步进提示词：保留用户手写内容，圆圈编号行整段重建
-function syncAnnotated() {
-  const keep = promptText.value
+/** 提示词里只保留用户手写内容（去掉圆圈编号行） */
+function userPromptOnly(): string {
+  return promptText.value
     .split('\n')
     .filter((line) => {
       const s = line.trim()
       if (!s) return false
       return !/^[\u2460-\u2473]/.test(s) && !/^\[\d+\]/.test(s)
     })
+    .join('\n')
+}
+
+// 把标注描述同步进提示词：保留用户手写内容，编号行整段重建
+function syncAnnotated() {
+  const keep = userPromptOnly()
   const anno: string[] = []
   marks.value.forEach((m, i) => {
     if (m.text.trim()) anno.push(`${labelOf(i)} ${m.text.trim()}`)
   })
-  promptText.value = [...keep, ...anno].join('\n')
+  promptText.value = [keep, ...anno].filter(Boolean).join('\n')
 }
 
-// ---- 遮罩合成：黑底 + 标注位置白色实心圆（与 precise_edit 的 mask 语义一致）----
+// ---- 遮罩合成：黑底 + 框内白色实心矩形（略外扩，给模型上下文）----
 async function buildMask(): Promise<Blob | null> {
   const el = imageEl.value
   const w = el?.naturalWidth || 0
@@ -199,19 +259,21 @@ async function buildMask(): Promise<Blob | null> {
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, w, h)
   ctx.fillStyle = '#fff'
-  // 标注半径按短边 7% 取，最小 16px，保证小图也能形成有效编辑区
-  const r = Math.max(16, Math.round(Math.min(w, h) * 0.07))
+  const pad = Math.round(Math.min(w, h) * 0.006)
   for (const m of marks.value) {
-    ctx.beginPath()
-    ctx.arc(m.nx * w, m.ny * h, r, 0, Math.PI * 2)
-    ctx.fill()
+    const x = Math.max(0, m.x * w - pad)
+    const y = Math.max(0, m.y * h - pad)
+    const rw = Math.min(w - x, m.w * w + pad * 2)
+    const rh = Math.min(h - y, m.h * h + pad * 2)
+    ctx.fillRect(x, y, rw, rh)
   }
   return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
 }
 
 // ---- 提交 ----
 async function submit() {
-  if (!imageFile.value) {
+  const file = imageFile.value
+  if (!file) {
     error.value = t('refine.errNoImage')
     return
   }
@@ -223,7 +285,7 @@ async function submit() {
   busy.value = true
   try {
     const fd = new FormData()
-    fd.append('image', imageFile.value)
+    fd.append('image', file)
     // 有标注走遮罩精确编辑；无标注退化为整图指令编辑
     if (marks.value.length) {
       const mask = await buildMask()
@@ -236,10 +298,17 @@ async function submit() {
     fd.append('composite', 'true')
     fd.append('feather', String(FEATHER))
     fd.append('num_inference_steps', String(STEPS))
+    // 标注随任务存档，历史回看时可复原框与描述
+    fd.append(
+      'marks',
+      JSON.stringify({
+        user: userPromptOnly(),
+        marks: marks.value.map((m) => ({ x: m.x, y: m.y, w: m.w, h: m.h, text: m.text })),
+      }),
+    )
     const res = await api.submitEdit(fd)
     store.track(res.task_id, 'edit')
     pendingId.value = res.task_id
-    showResult.value = false
     resultUrl.value = ''
     loadHistory()
   } catch (e) {
@@ -256,11 +325,9 @@ watch(
     if (!task) return
     if (task.status === 'succeeded') {
       const out = task.outputs?.[0]
-      if (out) {
-        resultUrl.value = assetUrl(out)
-        showResult.value = true
-      }
+      if (out) resultUrl.value = assetUrl(out)
       pendingId.value = ''
+      viewMode.value = 'compare'
       loadHistory()
     } else if (task.status === 'failed' || task.status === 'cancelled') {
       error.value = task.error || t('refine.errTaskFailed')
@@ -268,6 +335,8 @@ watch(
       loadHistory()
     }
   },
+  // store.upsert 对已存在任务做原地合并（引用不变），必须 deep 才能收到终态
+  { deep: true },
 )
 
 // ---- 历史 ----
@@ -287,13 +356,40 @@ function runKey(run: OutputRun, img: string): string {
   return `${run.stamp}/${img}`
 }
 
+/** 历史记录的标注存档（后端 marks.json）→ 前端标记结构 */
+function restoreMarks(raw: unknown): { user: string; marks: Mark[] } {
+  const obj = (raw || {}) as { user?: unknown; marks?: unknown }
+  const list = Array.isArray(obj.marks) ? obj.marks : []
+  const restored: Mark[] = []
+  for (const item of list) {
+    const m = item as Partial<Mark>
+    const num = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : null)
+    const x = num(m.x)
+    const y = num(m.y)
+    const w = num(m.w)
+    const h = num(m.h)
+    if (x == null || y == null || w == null || h == null) continue
+    restored.push({ id: ++markSeq, x, y, w, h, text: String(m.text ?? '') })
+  }
+  return { user: typeof obj.user === 'string' ? obj.user : '', marks: restored }
+}
+
 function openRun(run: OutputRun, img: string) {
   activeRunKey.value = runKey(run, img)
   resultUrl.value = assetUrl(`${run.path}/${img}`)
-  showResult.value = true
   histSourceUrl.value = run.sources?.length ? assetUrl(`${run.path}/${run.sources[0]}`) : ''
-  promptText.value = run.prompt || ''
+  // 复原标注与手写提示词；同时把该图载入画布以支持"继续精修"
+  const { user, marks: restored } = restoreMarks((run as unknown as { marks?: unknown }).marks)
+  marks.value = restored
+  activeMarkId.value = null
+  promptText.value = ''
+  syncAnnotated()
+  if (user) {
+    promptText.value = [user, ...promptText.value.split('\n').filter(Boolean)].join('\n')
+  }
   error.value = ''
+  // 历史记录：默认前后对比；想看/继续改标注切「标注」
+  viewMode.value = resultUrl.value && histSourceUrl.value ? 'compare' : 'mark'
 }
 
 function fmtTime(iso?: string): string {
@@ -304,7 +400,6 @@ function fmtTime(iso?: string): string {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-// 我这边正在跑的精修任务（排队/运行中也会出现在列表顶部）
 const pendingTask = computed(() => (pendingId.value ? store.tasks[pendingId.value] : null))
 const pendingPercent = computed(() => {
   const p = pendingTask.value?.progress
@@ -336,14 +431,15 @@ onBeforeUnmount(() => {
           <Badge type="brand" :dot="false">Qwen-Image-2.1</Badge>
         </h2>
         <div class="stage-tools">
-          <div v-if="beforeUrl && afterUrl" class="seg">
-            <button type="button" class="seg-btn" :class="{ on: !showResult }" @click="showResult = false">
-              {{ t('refine.original') }}
+          <div v-if="afterUrl" class="view-seg">
+            <button type="button" :class="{ on: viewMode === 'compare' }" @click="viewMode = 'compare'">
+              {{ t('refine.compare') }}
             </button>
-            <button type="button" class="seg-btn" :class="{ on: showResult }" @click="showResult = true">
-              {{ t('refine.result') }}
+            <button type="button" :class="{ on: viewMode === 'mark' }" @click="viewMode = 'mark'">
+              {{ t('refine.annotate') }}
             </button>
           </div>
+          <span v-if="afterUrl && viewMode === 'compare'" class="cmp-tip">{{ t('refine.compareTip') }}</span>
           <button v-if="beforeUrl || afterUrl" class="icon-btn" type="button" :title="t('refine.clear')" @click="clearAll">
             ✕
           </button>
@@ -352,7 +448,7 @@ onBeforeUnmount(() => {
 
       <div
         class="canvas"
-        :class="{ dragging, annotating: canAnnotate }"
+        :class="{ dragging }"
         @dragover.prevent="dragging = true"
         @dragleave.prevent="dragging = false"
         @drop.prevent="onDrop"
@@ -363,37 +459,55 @@ onBeforeUnmount(() => {
           <span class="dz-text">{{ t('refine.upload') }}</span>
         </button>
 
-        <!-- 结果视图 -->
-        <div v-else-if="showResult && afterUrl" class="figure">
-          <img :src="afterUrl" alt="" />
-        </div>
+        <!-- 结果态：前后对比滑块 -->
+        <BeforeAfterSlider
+          v-else-if="afterUrl && beforeUrl && viewMode === 'compare'"
+          :before="beforeUrl"
+          :after="afterUrl"
+          :labels="{ left: t('refine.original'), right: t('refine.result') }"
+        />
 
-        <!-- 原图 + 标注层 -->
-        <div v-else class="figure" @click="onCanvasClick">
-          <img ref="imageEl" :src="beforeUrl" alt="" draggable="false" />
-          <div class="mark-layer">
-            <button
-              v-for="(m, i) in marks"
-              :key="m.id"
-              type="button"
-              class="mark"
-              :class="{ active: activeMarkId === m.id }"
-              :style="{ left: m.nx * 100 + '%', top: m.ny * 100 + '%' }"
-              @click.stop="openEditor(m.id)"
-            >
-              <span class="ring"></span>
-              <span class="idx">{{ i + 1 }}</span>
-            </button>
+        <!-- 原图态：框选标注 -->
+        <div v-else class="figure">
+          <div
+            class="img-wrap"
+            :class="{ annotating: canAnnotate }"
+            @pointerdown="onDown"
+            @pointermove="onMove"
+            @pointerup="onUp"
+            @pointercancel="onUp"
+          >
+            <img ref="imageEl" :src="beforeUrl" alt="" draggable="false" />
+            <div class="mark-layer">
+              <button
+                v-for="(m, i) in marks"
+                :key="m.id"
+                type="button"
+                class="mk"
+                :class="{ active: activeMarkId === m.id }"
+                :style="{ left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.w * 100 + '%', height: m.h * 100 + '%' }"
+                @pointerdown.stop
+                @click.stop="openEditor(m.id)"
+              >
+                <span class="idx">{{ i + 1 }}</span>
+              </button>
+              <div
+                v-if="drawing"
+                class="mk drawing"
+                :style="{ left: drawing.x * 100 + '%', top: drawing.y * 100 + '%', width: drawing.w * 100 + '%', height: drawing.h * 100 + '%' }"
+              ></div>
+            </div>
           </div>
 
-          <!-- 标注描述输入 -->
+          <!-- 标注描述输入：贴着框底边弹出 -->
           <div
             v-if="activeMarkId != null"
             class="popover"
             :style="{
-              left: (marks.find((m) => m.id === activeMarkId)?.nx ?? 0.5) * 100 + '%',
-              top: (marks.find((m) => m.id === activeMarkId)?.ny ?? 0.5) * 100 + '%',
+              left: ((marks.find((m) => m.id === activeMarkId)?.x ?? 0.5) + (marks.find((m) => m.id === activeMarkId)?.w ?? 0) / 2) * 100 + '%',
+              top: ((marks.find((m) => m.id === activeMarkId)?.y ?? 0.5) + (marks.find((m) => m.id === activeMarkId)?.h ?? 0)) * 100 + '%',
             }"
+            @pointerdown.stop
             @click.stop
           >
             <textarea
@@ -413,7 +527,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div v-if="canAnnotate" class="canvas-hint">{{ t('refine.annotateHint') }}</div>
+        <div v-if="canAnnotate && !afterUrl" class="canvas-hint">{{ t('refine.annotateHint') }}</div>
       </div>
 
       <!-- 提示词条 -->
@@ -517,25 +631,29 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
 }
-.seg {
-  display: flex;
+.cmp-tip {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.view-seg {
+  display: inline-flex;
   gap: 2px;
   padding: 2px;
+  background: var(--surface-2, #1b1b22);
   border-radius: 8px;
-  background: var(--bg-elev);
 }
-.seg-btn {
-  border: none;
+.view-seg button {
+  padding: 3px 10px;
+  font-size: 11px;
+  color: var(--text-faint);
   background: transparent;
-  color: var(--text-dim);
-  font-size: 12px;
-  padding: 4px 10px;
+  border: none;
   border-radius: 6px;
   cursor: pointer;
 }
-.seg-btn.on {
-  background: var(--primary);
+.view-seg button.on {
   color: #fff;
+  background: var(--brand, #5b6cff);
 }
 .icon-btn {
   width: 26px;
@@ -573,8 +691,12 @@ onBeforeUnmount(() => {
 .canvas.dragging {
   border-color: var(--primary);
 }
-.canvas.annotating {
-  cursor: crosshair;
+/* 对比滑块在本页铺满画布（组件的 flex:1 在横向 flex 容器里撑不出高度） */
+.canvas :deep(.ba) {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  flex: none;
 }
 .dropzone {
   display: flex;
@@ -601,6 +723,8 @@ onBeforeUnmount(() => {
 .dz-text {
   font-size: 12.5px;
 }
+
+/* 标注画布：img-wrap 紧贴图片实际显示尺寸，标记百分比与像素一致 */
 .figure {
   position: relative;
   width: 100%;
@@ -608,45 +732,58 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 8px;
+  box-sizing: border-box;
 }
-.figure img {
+.img-wrap {
+  position: relative;
+  display: inline-block;
   max-width: 100%;
   max-height: 100%;
-  object-fit: contain;
-  user-select: none;
+  line-height: 0;
+}
+.img-wrap.annotating {
+  cursor: crosshair;
+}
+.img-wrap img {
   display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  border-radius: 4px;
 }
 .mark-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.mark {
+.mk {
   position: absolute;
-  transform: translate(-50%, -50%);
-  width: 34px;
-  height: 34px;
-  border: none;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-  pointer-events: auto;
-}
-.ring {
-  position: absolute;
-  inset: 0;
   border: 2px solid #ef4444;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35), inset 0 0 12px rgba(239, 68, 68, 0.25);
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
 }
-.mark.active .ring {
+.mk.active {
   border-color: #f59e0b;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.16);
+}
+.mk.drawing {
+  border-style: dashed;
+  background: rgba(239, 68, 68, 0.08);
+  pointer-events: none;
 }
 .idx {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: -9px;
+  left: -9px;
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
@@ -657,6 +794,9 @@ onBeforeUnmount(() => {
   line-height: 18px;
   text-align: center;
   font-family: var(--font-mono);
+}
+.mk.active .idx {
+  background: #f59e0b;
 }
 .canvas-hint {
   position: absolute;
@@ -671,7 +811,7 @@ onBeforeUnmount(() => {
 }
 .popover {
   position: absolute;
-  transform: translate(-50%, calc(-100% - 26px));
+  transform: translate(-50%, 10px);
   width: 240px;
   background: var(--panel);
   border: 1px solid var(--primary);

@@ -127,6 +127,11 @@ export interface OutputRun {
   task?: TaskDetail | null
   /** 作品对应的任务 ID（用于回看运行日志；历史遗留作品可能为空） */
   task_id?: string | null
+  /** 图像精修标注存档（归一化框 + 描述 + 用户手写提示词） */
+  marks?: {
+    user?: string
+    marks?: { x: number; y: number; w: number; h: number; text: string }[]
+  } | null
 }
 
 export interface OutputsResponse {
