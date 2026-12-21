@@ -156,6 +156,7 @@ async def submit_edit(
     composite: bool = Form(True),
     feather: int = Form(20),
     model: str = Form("qwen-image-2.1"),
+    mode: str = Form("edit"),  # edit = 全图/多图编辑；refine = 图像精修（标注局部），用于历史隔离
     width: Optional[int] = Form(None),
     height: Optional[int] = Form(None),
 ):
@@ -196,6 +197,7 @@ async def submit_edit(
         payload = {
             "prompt": prompt,
             "model": model,
+            "mode": mode,
             "annotation_style": annotation_style,
             "num_inference_steps": num_inference_steps,
             "seed": seed,

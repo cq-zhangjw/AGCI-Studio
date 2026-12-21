@@ -9,6 +9,7 @@ const { t } = useI18n()
 const subTabs = [
   { labelKey: 'ws.image.t2i', icon: '🖼', to: '/workspace/text-to-image', key: 'text-to-image' },
   { labelKey: 'ws.image.edit', icon: '✂', to: '/workspace/edit', key: 'edit' },
+  { labelKey: 'ws.image.refine', icon: '✎', to: '/workspace/refine', key: 'refine' },
   { labelKey: 'ws.image.upscale', icon: '🔍', to: '/workspace/upscale', key: 'upscale' },
 ]
 

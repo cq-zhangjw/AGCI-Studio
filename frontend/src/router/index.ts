@@ -20,6 +20,7 @@ const router = createRouter({
         { path: '', redirect: '/workspace/text-to-image' },
         { path: 'text-to-image', name: 'text-to-image', component: () => import('@/views/TextToImageView.vue') },
         { path: 'edit', name: 'edit', component: () => import('@/views/EditImageView.vue') },
+        { path: 'refine', name: 'refine', component: () => import('@/views/RefineView.vue') },
         { path: 'upscale', name: 'upscale', component: () => import('@/views/UpscaleView.vue') },
         { path: 'outpaint', name: 'outpaint', component: () => import('@/views/OutpaintView.vue') },
       ],
@@ -55,6 +56,7 @@ const router = createRouter({
     // 旧路由兼容：重定向到工作台子页
     { path: '/text-to-image', redirect: '/workspace/text-to-image' },
     { path: '/edit', redirect: '/workspace/edit' },
+    { path: '/refine', redirect: '/workspace/refine' },
     { path: '/upscale', redirect: '/workspace/upscale' },
     { path: '/outpaint', redirect: '/workspace/outpaint' },
   ],

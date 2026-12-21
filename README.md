@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | 图像 · 文生图 | 文本生成图片 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 / Turbo、FLUX.2 Klein 9B、FLUX.3 Klein、MOSS-Image Base / SFT、Z-Image / Turbo、LongCat-Image GGUF） |
 | 图像 · 编辑 / 多图融合 | 自然语言编辑、多图融合 | sd.cpp `sd-cli.exe`（Qwen-Image-2.1 标准、FLUX.2 Klein 9B、FLUX.3 Klein、LongCat-Image-Edit 参考图编辑；MOSS / Z-Image 不开放编辑） |
+| 图像 · 精修 | 图上标注 + 描述局部重绘（仅 Qwen-Image-2.1） | sd.cpp `sd-cli.exe`：原图 + 二值遮罩双参考 `precise_edit`，mask 外 `composite` 回贴原图（feather 20），未标注区域零漂移 |
 | 图像 · 扩图 | 按比例 / 方向外扩补全 | sd.cpp `sd-cli.exe` |
 | 图像 · 超分放大 | 2x / 3x / 4x 放大 | Real-ESRGAN ncnn-vulkan `realesrgan-ncnn-vulkan.exe`（Vulkan 子进程） |
 | 视频 · 文生视频 | 文本描述生成视频 | H3 ncnn-vulkan `h3-ncnn-vulkan.exe`（t2va） |
@@ -39,7 +40,7 @@
 
 | 模型 ID | 展示名 | 用途 | 步数 | CFG | 采样器 |
 | --- | --- | --- | --- | --- | --- |
-| `qwen-image-2.1` | Qwen-Image-2.1 | 文生图 / 编辑 / 多图融合 | 20 | 2.5 | euler |
+| `qwen-image-2.1` | Qwen-Image-2.1 | 文生图 / 编辑 / 多图融合 / 图像精修 | 20 | 2.5 | euler |
 | `qwen-image-2.1-turbo` | Qwen-Image-2.1 Turbo | 文生图（蒸馏快出图） | 8 | 1.0 | euler |
 | `flux-2-klein-9b` | FLUX.2 Klein 9B | 文生图 / 参考图编辑 | 4 | 1.0 | euler |
 | `flux-3-klein` | FLUX.3 Klein | 文生图 / 参考图编辑 | 16 | 1.0 | euler |
@@ -192,7 +193,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/models
 | GET | `/api/models` | 模型清单与运行状态 |
 | GET | `/api/models/stats` | 推理统计历史 |
 | POST | `/api/tasks/text-to-image` | 提交文生图 |
-| POST | `/api/tasks/edit` | 提交图像编辑 / 多图融合（multipart） |
+| POST | `/api/tasks/edit` | 提交图像编辑 / 多图融合 / 图像精修（multipart，`mode=refine` + `mask`） |
 | POST | `/api/tasks/outpaint` | 提交扩图 |
 | POST | `/api/tasks/upscale` | 提交图像超分放大（multipart） |
 | POST | `/api/tasks/text-to-video` | 提交文生视频 |

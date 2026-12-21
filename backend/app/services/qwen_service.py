@@ -174,8 +174,26 @@ def edit_image(task, image_path: Path, mark_path: Optional[Path], mask_path: Opt
     task.elapsed_seconds = _read_record(result["prompt_record"], "elapsed_seconds")
     task.steps_per_second = _read_record(result["prompt_record"], "steps_per_second")
     task.model_load_seconds = _read_record(result["prompt_record"], "model_load_seconds")
+    _tag_mode(result, p.get("mode"))
     _copy_inputs_as_source(result, image_path, image_paths)
     return result["images"]
+
+
+def _tag_mode(result: dict, mode: Optional[str]) -> None:
+    """把业务模式（如 refine 图像精修）写进 input_prompt.txt 的 params 段。
+
+    历史画廊按 `params.mode` 隔离「图像精修」与「图像编辑」，避免两侧记录互相串台。
+    """
+    if not mode or mode == "edit":
+        return
+    record = result.get("prompt_record")
+    if not record:
+        return
+    try:
+        with Path(record).open("a", encoding="utf-8") as fh:
+            fh.write(f"\nmode: {mode}\n")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def outpaint(task, image_path: Path) -> List[Path]:
