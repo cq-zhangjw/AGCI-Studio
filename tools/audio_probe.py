@@ -26,13 +26,51 @@ from pathlib import Path
 LOG_RE = re.compile(rb"\[[\x20-\x7e\r\n\t]{4,600}?\r?\n")
 
 
+def _read_wav(path: Path) -> tuple[int, int, array.array]:
+    """读 wav，返回 (采样率, 位深, 归一化到 int16 量程的采样)。
+
+    只支持 PCM16 与 IEEE float32 单声道/多声道交错数据；float32 统一映射到
+    ±32767 量程，便于与项目里其它 16 bit 产物直接对比指标。
+    """
+    raw = path.read_bytes()
+    if raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+        raise ValueError("不是 RIFF/WAVE 文件")
+    pos = 12
+    fmt = None
+    data = b""
+    while pos + 8 <= len(raw):
+        cid = raw[pos : pos + 4]
+        size = int.from_bytes(raw[pos + 4 : pos + 8], "little")
+        body = raw[pos + 8 : pos + 8 + size]
+        if cid == b"fmt ":
+            fmt = body
+        elif cid == b"data":
+            data = body
+        pos += 8 + size + (size & 1)
+    if not fmt or not data:
+        raise ValueError("缺少 fmt/data 块")
+    tag = int.from_bytes(fmt[0:2], "little")
+    channels = int.from_bytes(fmt[2:4], "little")
+    rate = int.from_bytes(fmt[4:8], "little")
+    bits = int.from_bytes(fmt[14:16], "little")
+    if tag == 1 and bits == 16:
+        a = array.array("h")
+        a.frombytes(data[: len(data) // 2 * 2])
+        return rate, 16, a
+    if tag == 3 and bits == 32:
+        f = array.array("f")
+        f.frombytes(data[: len(data) // 4 * 4])
+        a = array.array("h", (max(-32768, min(32767, int(round(x * 32767)))) for x in f))
+        return rate, 32, a
+    raise ValueError(f"不支持的格式 tag={tag} bits={bits} channels={channels}")
+
+
 def probe(path: Path) -> None:
-    with wave.open(str(path), "rb") as w:
-        sr = w.getframerate()
-        frames = w.getnframes()
-        pcm = w.readframes(frames)
-    data = array.array("h")
-    data.frombytes(pcm[: len(pcm) // 2 * 2])
+    try:
+        sr, bits, data = _read_wav(path)
+    except Exception as e:  # noqa: BLE001
+        print(f"{path.name:24s} 读取失败: {e}")
+        return
     cnt = len(data)
     if not cnt:
         print(f"{path.name:24s} 空文件")
@@ -41,7 +79,7 @@ def probe(path: Path) -> None:
     peak = max(abs(x) for x in data)
     rms = (sum(x * x for x in data) / cnt) ** 0.5
     jumps = sum(1 for i in range(1, cnt) if abs(data[i] - data[i - 1]) > 12000)
-    logs = len(LOG_RE.findall(pcm))
+    logs = len(LOG_RE.findall(data.tobytes())) if bits == 16 else -1
     win = max(1, int(sr * 0.1))
     loud = [
         (sum(x * x for x in data[k : k + win]) / win) ** 0.5 > 800
@@ -49,9 +87,10 @@ def probe(path: Path) -> None:
     ]
     first = loud.index(True) * win / sr if any(loud) else 0.0
     last = (len(loud) - loud[::-1].index(True)) * win / sr if any(loud) else 0.0
+    log_s = str(logs) if logs >= 0 else "n/a"
     print(
         f"{path.name:24s} {dur:6.2f}s voice={last - first:6.2f}s [{first:5.2f}-{last:5.2f}] "
-        f"peak={peak:5d} rms={rms:6.0f} jump%={jumps * 100 / cnt:5.2f} log={logs}"
+        f"peak={peak:5d} rms={rms:6.0f} jump%={jumps * 100 / cnt:5.2f} log={log_s} bits={bits}"
     )
 
 

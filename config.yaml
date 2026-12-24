@@ -155,6 +155,19 @@ audio:
         model: qwen-talker-1.7b-base-Q8_0.gguf
         codec: qwen-tokenizer-12hz-Q8_0.gguf
 
+  # ---- CosyVoice3 cosyvoice.cpp CLI（零样本克隆 / instruct 指令控制）----
+  # 当前仅完成 CLI 验证与路径登记，尚未接入业务代码；exe 需与同目录 GGML dll 一起运行。
+  cosyvoice:
+    exe: cli/cosyvoice-cpp/bin/cosyvoice-cli.exe
+    # 子进程工作目录（GGML 后端 dll 与 onnxruntime 均在同目录）
+    root: cli/cosyvoice-cpp/bin
+    model_dir: models/audio/cosyvoice3-0.5b
+    model_config:
+      zero-shot:
+        model: CosyVoice3-2512-Q8_0.gguf
+        speech_tokenizer: frontend/speech_tokenizer_v3.onnx
+        campplus: frontend/campplus.onnx
+
 # ---- 图像超分：Real-ESRGAN ncnn-vulkan CLI ----
 upscale:
   realesrgan:
