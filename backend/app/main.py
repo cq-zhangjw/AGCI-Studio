@@ -56,6 +56,20 @@ def output_file(stamp: str, image: str):
     return FileResponse(path)
 
 
+@app.api_route(
+    "/api/{rest:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+    include_in_schema=False,
+)
+def _api_not_found(rest: str):
+    """兜底：/api/* 未命中任何接口时返回 JSON 404。
+
+    静态挂载会把未命中的路径回退成 index.html，前端拿去当 JSON 解析就变成
+    "接口返回空数据"，问题被藏起来；这里显式拦住，保证接口语义正确。
+    """
+    raise HTTPException(404, f"接口不存在：/api/{rest}")
+
+
 # 静态：前端产物（生产单端口部署，可选挂载）
 class _SPAStaticFiles(StaticFiles):
     """前端单页应用静态服务：未命中的非 API 路径回退到 index.html。
@@ -65,13 +79,20 @@ class _SPAStaticFiles(StaticFiles):
     """
 
     async def get_response(self, path: str, scope):
+        clean = path.lstrip("/")
+        # API / 文档路径绝不回退：否则 /api/xxx 的 404 会被吞成 index.html，
+        # 前端拿到的是一段 HTML，表现为"接口没数据"而不是报错。
+        if clean.startswith(("api/", "docs", "openapi", "redoc")):
+            raise StarletteHTTPException(status_code=404)
         try:
             return await super().get_response(path, scope)
         except StarletteHTTPException as exc:
-            if exc.status_code == 404 and not path.startswith(("api/", "docs", "openapi", "redoc")):
+            if exc.status_code == 404:
                 return await super().get_response("index.html", scope)
             raise
 
 
 if config.FRONTEND_DIST.is_dir():
-    app.mount("/", _SPAStaticFiles(directory=str(config.FRONTEND_DIST), html=True), name="frontend")
+    # html=False：关掉 StaticFiles 内部的 index.html 隐式回退，回退逻辑全部交给
+    # _SPAStaticFiles（否则 /api/xxx 的 404 会被内部回退吞成 index.html）。
+    app.mount("/", _SPAStaticFiles(directory=str(config.FRONTEND_DIST)), name="frontend")
