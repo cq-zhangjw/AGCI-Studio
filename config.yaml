@@ -49,6 +49,32 @@ image:
         sampler: euler
         flow_shift: 3
         sigmas: "1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.704534,0.414568,0.0"
+      # Qwen-Image-2.1 8step（DiffSynth T2I-8steps 蒸馏 LoRA 离线合并进 base）
+      qwen-image-2.1-8step:
+        label: Qwen-Image-2.1 8step
+        diffusion: qwen-image2.1/qwen-image-2.1-8step-Q8_0.gguf
+        llm: qwen-image2.1/llm/Qwen3-VL-8B-Instruct-abliterated.Q6_K.gguf
+        llm_vision: qwen-image2.1/llm_vision/Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf
+        vae: qwen-image2.1/vae/qwen_image_2.1_vae_bf16.safetensors
+        steps: 8
+        cfg: 1.0
+        sampler: euler
+        flow_shift: 3
+      # Qwen-Image-2.1 抠图（官方 base 20 步 + koutu LoRA 直挂；输出白底素材后转透明 PNG）
+      qwen-image-2.1-koutu:
+        label: Qwen-Image-2.1 抠图
+        hidden: true          # 只服务抠图工作台，不进其它页面模型下拉
+        diffusion: qwen-image2.1/qwen_image_2.1-Q8_0.gguf
+        llm: qwen-image2.1/llm/Qwen3-VL-8B-Instruct-abliterated.Q6_K.gguf
+        llm_vision: qwen-image2.1/llm_vision/Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf
+        vae: qwen-image2.1/vae/qwen_image_2.1_vae_bf16.safetensors
+        lora_dir: qwen-image2.1/loras
+        lora: koutu_qwen2.1_v1_c1-st5000:1.0
+        steps: 20
+        cfg: 2.5
+        sampler: euler
+        flow_shift: 3
+        diffusion_fa: true
       # FLUX.2 Klein 9B（蒸馏：4 步、CFG 1.0；无需视觉塔）
       flux-2-klein-9b:
         label: FLUX.2 Klein 9B
@@ -87,6 +113,15 @@ image:
         tokenizer: moss-image/tokenizer/tokenizer.json
         steps: 50
         cfg: 3.0
+      # MOSS-Image SFT 8 步（DMD2 蒸馏 LoRA 已合入权重）
+      moss-image-sft-8step:
+        label: MOSS-Image SFT 8step
+        diffusion: moss-image/MOSS-Image-SFT-8step-Q8_0.gguf
+        llm: moss-image/Qwen3.5-9B-Q8_0.gguf
+        vae: moss-image/vae/diffusion_pytorch_model.safetensors
+        tokenizer: moss-image/tokenizer/tokenizer.json
+        steps: 8
+        cfg: 1.0
       # Z-Image（文生图）
       z-image:
         label: Z-Image

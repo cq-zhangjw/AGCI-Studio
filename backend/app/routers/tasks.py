@@ -1,4 +1,4 @@
-"""任务提交 / 查询 / SSE 进度接口。"""
+﻿"""任务提交 / 查询 / SSE 进度接口。"""
 
 import asyncio
 import re
@@ -222,6 +222,64 @@ async def submit_edit(
         )
     except Exception:
         # 提交失败时清理占位任务，避免 queued 残留卡住前端"任务执行中"
+        manager.drop(pre_task.id)
+        raise
+    return {"task_id": task.id, "status": task.status}
+
+
+_KOUTU_DEFAULT_PROMPT = "主体完整居中，纯白背景，边缘干净，无投影与杂色，商品摄影"
+
+
+@router.post("/koutu")
+async def submit_koutu(
+    prompt: str = Form("", max_length=4000),
+    image: Optional[UploadFile] = File(None),
+    src_stamp: Optional[str] = Form(None),
+    src_image: Optional[str] = Form(None),
+    mark: Optional[UploadFile] = File(None),
+    annotation_style: str = Form("circle"),
+    num_inference_steps: int = Form(20),
+    seed: Optional[int] = Form(None),
+    marks: Optional[str] = Form(None),
+    cutout_thresh: int = Form(16),
+    cutout_feather: float = Form(2.0),
+    model: str = Form("qwen-image-2.1-koutu"),
+    width: Optional[int] = Form(None),
+    height: Optional[int] = Form(None),
+):
+    """抠图模式：Qwen-Image-2.1（20 步）+ koutu LoRA 重绘白底素材并转透明 PNG。"""
+    if image is None and not (src_stamp and src_image):
+        raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "需要上传图片或指定 src_stamp/src_image"})
+    if (width is None) != (height is None):
+        raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "width 与 height 必须同时指定"})
+    if width is not None:
+        for v, name in ((width, "width"), (height, "height")):
+            if v < 64 or v > 4096:
+                raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": f"{name} 需在 64~4096 之间"})
+            if v % 16 != 0:
+                raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": f"{name} 需为 16 的倍数（当前 {v}）"})
+    pre_task = manager.pre_register("koutu")
+    try:
+        image_path = _save_upload(image, pre_task.id, "image") if image else _resolve_src(src_stamp, src_image)
+        mark_path = _save_upload(mark, pre_task.id, "mark") if mark else None
+        payload = {
+            "prompt": (prompt or "").strip() or _KOUTU_DEFAULT_PROMPT,
+            "model": model,
+            "mode": "koutu",
+            "marks": marks,
+            "annotation_style": annotation_style,
+            "num_inference_steps": num_inference_steps,
+            "seed": seed,
+            "width": width,
+            "height": height,
+            "cutout_thresh": cutout_thresh,
+            "cutout_feather": cutout_feather,
+            "_image_path": str(image_path),
+            "_mark_path": str(mark_path) if mark_path else None,
+            "_mask_path": None,
+        }
+        task = manager.submit("koutu", payload, task_id=pre_task.id)
+    except Exception:
         manager.drop(pre_task.id)
         raise
     return {"task_id": task.id, "status": task.status}
@@ -621,6 +679,13 @@ def execute_task(task) -> list[Path]:
             Path(task.payload["_image_path"]) if task.payload.get("_image_path") else None,
             Path(task.payload["_mark_path"]) if task.payload.get("_mark_path") else None,
             Path(task.payload["_mask_path"]) if task.payload.get("_mask_path") else None,
+        )
+    if task.type == "koutu":
+        qwen_service.unload()
+        return qwen_service.koutu(
+            task,
+            Path(task.payload["_image_path"]),
+            Path(task.payload["_mark_path"]) if task.payload.get("_mark_path") else None,
         )
     if task.type == "outpaint":
         return qwen_service.outpaint(task, Path(task.payload["_image_path"]))

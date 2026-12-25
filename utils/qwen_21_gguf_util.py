@@ -83,6 +83,8 @@ class QwenImage21Util(SdCppUtil):
         default_sigmas: Optional[str] = None,
         extra_args: Optional[dict] = None,
         diffusion_fa: bool = False,
+        lora_dir: Optional[Union[str, Path]] = None,
+        lora: Optional[str] = None,
     ) -> None:
         super().__init__(
             diffusion_model=diffusion_model or _DEFAULT_DIFFUSION,
@@ -101,6 +103,8 @@ class QwenImage21Util(SdCppUtil):
             output_root=output_root,
             extra_args=extra_args,
             diffusion_fa=diffusion_fa,
+            lora_dir=lora_dir,
+            lora=lora,
         )
 
     # ------------------------------------------------------------------ #

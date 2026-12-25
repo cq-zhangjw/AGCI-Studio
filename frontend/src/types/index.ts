@@ -193,6 +193,7 @@ export interface NovelPresets {
 export type TaskType =
   | 'text-to-image'
   | 'edit'
+  | 'koutu'
   | 'outpaint'
   | 'upscale'
   | 'upscale-folder'

@@ -17,7 +17,10 @@ if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 from utils.qwen_21_gguf_util import QwenImage21Util  # noqa: E402
+from utils import image_alpha  # noqa: E402
 from utils import paths  # noqa: E402
+
+from PIL import Image  # noqa: E402
 
 _utils: dict[str, QwenImage21Util] = {}
 
@@ -33,6 +36,7 @@ def get_util(model: str = "qwen-image-2.1") -> QwenImage21Util:
     comp = paths.image_components(model)
     sampling = paths.image_sampling(model)
     meta = paths.image_model_meta(model)
+    lora = paths.image_lora(model)
     util = QwenImage21Util(
         output_root=config.OUTPUT_DIR,
         diffusion_model=comp["diffusion"],
@@ -46,6 +50,8 @@ def get_util(model: str = "qwen-image-2.1") -> QwenImage21Util:
         default_flow_shift=sampling["flow_shift"],
         default_sigmas=sampling["sigmas"],
         diffusion_fa=bool(meta.get("diffusion_fa")),
+        lora_dir=lora["dir"],
+        lora=lora["spec"],
     )
     # 配置留空即表示该模型不需要视觉塔 / tokenizer，覆盖封装层的默认兜底
     util.llm_vision = comp["llm_vision"]
@@ -177,6 +183,53 @@ def edit_image(task, image_path: Path, mark_path: Optional[Path], mask_path: Opt
     _tag_mode(result, p.get("mode"))
     _save_marks(result, p.get("marks"))
     _copy_inputs_as_source(result, image_path, image_paths)
+    return result["images"]
+
+
+def koutu(task, image_path: Path, mark_path: Optional[Path] = None) -> List[Path]:
+    """抠图：Qwen-Image-2.1（20 步）+ koutu LoRA 重绘为白底素材，再转透明 RGBA。
+
+    - 有画面标记时把"红框图"作为参考图（引导模型关注选定主体），否则用原图
+    - 输出尺寸继承输入图；产出先落白底 PNG，再就地转成透明底
+    """
+    util = get_util(task.payload.get("model", "qwen-image-2.1-koutu"))
+    util.log_callback = task.add_log
+    p = task.payload
+    steps = _steps_for(task)
+    ref = str(mark_path) if mark_path else str(image_path)
+    result = util.edit_image(
+        prompt=p["prompt"],
+        image=ref,
+        width=p.get("width"),
+        height=p.get("height"),
+        num_inference_steps=steps,
+        seed=p.get("seed"),
+        cfg_scale=p.get("guidance_scale"),
+        progress_callback=_cb(task),
+        preview_interval=_preview_interval(steps),
+    )
+    # 白底 -> 透明（模型 alpha 有效则沿用，否则按背景 flood fill 抠）
+    thresh = int(p.get("cutout_thresh") or 16)
+    feather = float(p.get("cutout_feather") or 2.0)
+    for path in result["images"]:
+        try:
+            src = Image.open(path).convert("RGBA")
+            cut = image_alpha.white_to_alpha(src, thresh=thresh, feather=feather)
+            cut.save(path, format="PNG")
+            stats = image_alpha.cutout_stats(cut)
+            task.add_log(
+                f"[koutu] {Path(path).name} 透明占比 {stats['transparent_ratio']:.1%}"
+                f" alpha_min={stats['alpha_min']}",
+                "INFO",
+            )
+        except Exception as exc:  # noqa: BLE001
+            task.add_log(f"[koutu] alpha 处理失败: {exc}", "WARN")
+    task.elapsed_seconds = _read_record(result["prompt_record"], "elapsed_seconds")
+    task.steps_per_second = _read_record(result["prompt_record"], "steps_per_second")
+    task.model_load_seconds = _read_record(result["prompt_record"], "model_load_seconds")
+    _tag_mode(result, p.get("mode") or "koutu")
+    _save_marks(result, p.get("marks"))
+    _copy_inputs_as_source(result, image_path)
     return result["images"]
 
 

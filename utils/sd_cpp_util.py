@@ -121,6 +121,8 @@ class SdCppUtil:
         output_root: Union[str, Path] = _DEFAULT_OUTPUT_ROOT,
         extra_args: Optional[dict] = None,
         diffusion_fa: bool = False,
+        lora_dir: Optional[Union[str, Path]] = None,
+        lora: Optional[str] = None,
     ) -> None:
         """初始化。
 
@@ -156,6 +158,9 @@ class SdCppUtil:
         self.output_root = Path(output_root)
         self.extra_args = dict(extra_args or {})
         self.diffusion_fa = bool(diffusion_fa)
+        # LoRA 挂载：lora_dir 为目录，lora 为 `名字:权重` 规格（落到 prompt 的 <lora:名字:权重>）
+        self.lora_dir = self._resolve_component("lora_dir", lora_dir)
+        self.lora = str(lora) if lora else None
         # 可选日志回调：逐行回灌 CLI 合并输出到任务运行日志（service 层注入）
         self.log_callback: Optional[Callable[[str, Optional[str]], None]] = None
         if not self.cli_path.exists():
@@ -219,7 +224,13 @@ class SdCppUtil:
             cmd += ["--tokenizer", self.tokenizer]
         if self.cpu_offload:
             cmd += ["--offload-to-cpu"]
-        cmd += ["-p", prompt]
+        if self.lora_dir and self.lora:
+            cmd += ["--lora-model-dir", str(self.lora_dir)]
+        # LoRA 通过 prompt 前缀激活；prompt 里已自带 <lora:...> 时不重复拼接
+        prompt_text = prompt
+        if self.lora and "<lora:" not in prompt:
+            prompt_text = f"<lora:{self.lora}> {prompt}"
+        cmd += ["-p", prompt_text]
         cmd += ["-H", str(int(height)), "-W", str(int(width))]
         cmd += ["--steps", str(int(steps))]
         if cfg_scale is not None:

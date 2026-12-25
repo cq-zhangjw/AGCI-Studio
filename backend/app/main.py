@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import config
 from .routers import gallery, models, novel, outputs, prompt, tasks, voices, common, setup
@@ -56,5 +57,21 @@ def output_file(stamp: str, image: str):
 
 
 # 静态：前端产物（生产单端口部署，可选挂载）
+class _SPAStaticFiles(StaticFiles):
+    """前端单页应用静态服务：未命中的非 API 路径回退到 index.html。
+
+    StaticFiles(html=True) 只对目录内已存在的文件回退，/workspace/koutu 这类
+    前端深链会直接 404；这里补一层回退，让深链和刷新都能进 SPA。
+    """
+
+    async def get_response(self, path: str, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code == 404 and not path.startswith(("api/", "docs", "openapi", "redoc")):
+                return await super().get_response("index.html", scope)
+            raise
+
+
 if config.FRONTEND_DIST.is_dir():
-    app.mount("/", StaticFiles(directory=str(config.FRONTEND_DIST), html=True), name="frontend")
+    app.mount("/", _SPAStaticFiles(directory=str(config.FRONTEND_DIST), html=True), name="frontend")

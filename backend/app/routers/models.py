@@ -27,7 +27,11 @@ def get_models():
     memory = sys_info["memory"]
 
     models = []
-    for mid in paths.image_model_configs().keys():
+    configs = paths.image_model_configs()
+    for mid in configs.keys():
+        # hidden: true 的模型只服务专属工作台（如抠图），不进通用模型下拉
+        if (configs.get(mid) or {}).get("hidden"):
+            continue
         meta = paths.image_model_meta(mid)
         loaded = qwen_service.is_loaded(mid)
         try:

@@ -79,6 +79,7 @@ export const api = {
     guidance_scale?: number
   }) => postJSON<{ task_id: string }>('/api/tasks/text-to-image', body),
   submitEdit: (form: FormData) => postForm<{ task_id: string }>('/api/tasks/edit', form),
+  submitKoutu: (form: FormData) => postForm<{ task_id: string }>('/api/tasks/koutu', form),
   submitOutpaint: (form: FormData) => postForm<{ task_id: string }>('/api/tasks/outpaint', form),
   submitUpscale: (form: FormData) => postForm<{ task_id: string }>('/api/tasks/upscale', form),
   submitTextToVideo: (body: {

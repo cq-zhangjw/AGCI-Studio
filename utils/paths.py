@@ -301,6 +301,21 @@ def image_model_configs() -> Dict[str, Dict[str, str]]:
     return dict(_sd.get("model_config") or {})
 
 
+def image_lora(model: str) -> Dict[str, Optional[str]]:
+    """返回模型的 LoRA 挂载配置。
+
+    ``lora_dir``：相对于 models/image 的 LoRA 目录；``lora``：挂载规格 ``名字:权重``
+    （sd-cli 在 prompt 里以 ``<lora:名字:权重>`` 生效）。任一项缺失即视为不挂载。
+    """
+    cfg = _sd.get("model_config") or {}
+    entry = cfg.get(model) or {}
+    lora_dir = _rel(SD_CPP_MODEL_DIR, entry.get("lora_dir"))
+    spec = entry.get("lora")
+    if not lora_dir or not spec:
+        return {"dir": None, "spec": None}
+    return {"dir": str(lora_dir), "spec": str(spec)}
+
+
 def image_components(model: str) -> Dict[str, Optional[Path]]:
     """按模型名解析图像组件绝对路径；模型缺失时回退到首个配置项。"""
     cfg = _sd.get("model_config") or {}

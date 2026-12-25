@@ -56,3 +56,7 @@ releases/
 launcher/bin/
 launcher/obj/
 logs/
+
+# ---- LoRA 合并专用环境与中间产物（本机验证用，不入库）----
+.venv_merge/
+merge_tmp/

@@ -21,6 +21,7 @@ const router = createRouter({
         { path: 'text-to-image', name: 'text-to-image', component: () => import('@/views/TextToImageView.vue') },
         { path: 'edit', name: 'edit', component: () => import('@/views/EditImageView.vue') },
         { path: 'refine', name: 'refine', component: () => import('@/views/RefineView.vue') },
+        { path: 'koutu', name: 'koutu', component: () => import('@/views/KoutuView.vue') },
         { path: 'upscale', name: 'upscale', component: () => import('@/views/UpscaleView.vue') },
         { path: 'outpaint', name: 'outpaint', component: () => import('@/views/OutpaintView.vue') },
       ],
