@@ -38,8 +38,13 @@ const showSampling = ref(false) // 采样参数折叠（默认折叠）
 const latestTask = ref<any>(null)
 
 const historyRef = ref<InstanceType<typeof HistoryGallery> | null>(null)
+const historyInitDone = ref(false)
 
 function onHistoryLoaded(runs: OutputRun[]) {
+  if (!historyInitDone.value) {
+    historyInitDone.value = true
+    return
+  }
   if (!store.lastResult?.outputs?.length) {
     const first = runs.find((r) => r.images.length)
     if (first) historyRef.value?.selectRun(first.stamp)

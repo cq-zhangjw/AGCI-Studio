@@ -20,8 +20,8 @@ const { t } = useI18n()
 const store = useTaskStore()
 const route = useRoute()
 
-// ---- 功能选择：单图编辑 / 多图融合（默认单图） ----
-const mode = ref<'single' | 'fusion'>('single')
+// ---- 功能选择：单图编辑 / 多图融合 / 姿势迁移（默认单图） ----
+const mode = ref<'single' | 'fusion' | 'pose'>('single')
 
 // 服务端引用模式（历史跳转带入）：src_stamp/src_image 替代上传
 const srcMode = ref(false)
@@ -34,6 +34,27 @@ const fusionFiles = ref<(File | null)[]>(Array(6).fill(null))
 // 融合历史素材还原（服务端引用模式）：九宫格显示历史素材 URL，提交时用 src_stamp + src_images 引用
 const fusionSrcMode = ref(false)
 const fusionSrcUrls = ref<string[]>(Array(6).fill(''))
+
+// ---- 姿势迁移（pose 模式） ----
+// 人物主体图复用上方 imageFile / srcMode / srcStamp / srcImage；姿势参考图单独维护
+const poseFile = ref<File | null>(null)
+const poseRefName = ref('') // 姿势库选图文件名
+const poseSrcMode = ref(false) // 历史引用模式：poseSrcUrl 为服务端素材 URL
+const poseSrcUrl = ref('')
+const usePe = ref(false) // PE-I2I 提示词优化开关
+const POSE_DEFAULT_PROMPT = '<image1>是人物主体照片，<image2>是姿势参考图。请把<image1>的人物姿势改成 <image2>的姿势。'
+
+// 姿势库弹层：分组筛选 + 分批懒加载
+const posePickerOpen = ref(false)
+const poses = ref<Array<{ name: string; group: string; thumb_url: string }>>([])
+const poseGroupFilter = ref('all')
+const POSE_PAGE = 24
+const poseVisibleCount = ref(POSE_PAGE)
+const poseLoaded = ref(false)
+const poseObserver = ref<IntersectionObserver | null>(null)
+const poseSentinelRef = ref<HTMLElement | null>(null)
+const posePickerGridRef = ref<HTMLElement | null>(null)
+const POSE_GROUP_OPTIONS = ['all', 'full_sexy', 'full_single', 'pair60', 'upper80v2']
 const model = ref('qwen-image-2.1')
 const steps = ref(24)
 const seed = ref(0) // 0 = 随机
@@ -239,20 +260,21 @@ function closeLightbox() {
 }
 const histRuns = ref<OutputRun[]>([])
 const curHistIndex = ref(-1)
+const historyInitDone = ref(false)
 
 // 多图融合历史：任务 payload 含 _image_paths（多图）；单图编辑无 → 用于隔离两侧历史
-function isFusionRun(r: OutputRun | null | undefined): boolean {
+// 历史条目所属模式：pose（payload.mode=pose）/ fusion（多图 _image_paths）/ single
+function runMode(r: OutputRun | null | undefined): 'pose' | 'fusion' | 'single' {
   const p = ((r?.params ?? {}) as Record<string, unknown>)
+  if (p.mode === 'pose') return 'pose'
   const paths = p._image_paths
-  return Array.isArray(paths) && paths.length > 0
+  return Array.isArray(paths) && paths.length > 0 ? 'fusion' : 'single'
 }
-// 当前模式可见的历史（单图编辑 / 多图融合互相隔离）
-const modeRuns = computed(() =>
-  histRuns.value.filter((r) => (mode.value === 'fusion') === isFusionRun(r)),
-)
+// 当前模式可见的历史（单图 / 多图融合 / 姿势迁移互相隔离）
+const modeRuns = computed(() => histRuns.value.filter((r) => runMode(r) === mode.value))
 // 传给 HistoryGallery 的过滤：已完成记录按模式隔离；进行中占位任务始终显示
 const galleryFilter = computed(() => (r: OutputRun) =>
-  r.stamp.startsWith('task:') || (mode.value === 'fusion') === isFusionRun(r),
+  r.stamp.startsWith('task:') || runMode(r) === mode.value,
 )
 // 切换模式 → 浏览对应模式历史（默认选中第一组）；清空跨模式残留（结果/历史原图），素材各自独立保留
 watch(mode, () => {
@@ -261,13 +283,8 @@ watch(mode, () => {
   curStamp.value = ''
   resultUrl.value = ''
   histBefore.value = ''
-  if (modeRuns.value.length) {
-    curHistIndex.value = 0
-    const r = modeRuns.value[0]
-    galleryRef.value?.selectRun(r.stamp, r.images[0])
-  } else {
-    curHistIndex.value = -1
-  }
+  // 切换模式不自动回填历史首条，保持空表单；用户点选历史后再回填
+  curHistIndex.value = -1
 })
 
 // 批次号 → YYYY/MM/DD hh:mm:ss（stamp 即本地生成时刻，直接格式化避免时区偏差）
@@ -303,6 +320,11 @@ const currentPrompt = computed(() => {
 
 function onHistoryLoaded(runs: OutputRun[]) {
   histRuns.value = runs.filter((r) => !r.stamp.startsWith('task:'))
+  // 首次历史回调：只记录、不回填首条，保留表单自带默认提示词
+  if (!historyInitDone.value) {
+    historyInitDone.value = true
+    return
+  }
   // 外部跳转带入的图优先展示，不自动选中最新历史（避免覆盖带入图）
   if (jumpedFromQuery.value) return
   if (!modeRuns.value.length) return
@@ -351,6 +373,78 @@ function onHistoryDeleted(e: { stamp: string; image: string; remaining: number }
   }
 }
 
+// ---- 姿势库：分组筛选 + 分批懒加载 ----
+const filteredPoses = computed(() => poses.value)
+const visiblePoses = computed(() => filteredPoses.value.slice(0, poseVisibleCount.value))
+
+async function loadPoses() {
+  const group = poseGroupFilter.value === 'all' ? undefined : poseGroupFilter.value
+  const res = await api.listPoses(group)
+  poses.value = res.poses
+  poseVisibleCount.value = POSE_PAGE
+  poseLoaded.value = true
+}
+
+function observePoseSentinel() {
+  poseObserver.value?.disconnect()
+  const sentinel = poseSentinelRef.value
+  if (!sentinel) return
+  poseObserver.value = new IntersectionObserver(
+    (entries) => {
+      if (!entries[0].isIntersecting) return
+      poseVisibleCount.value += POSE_PAGE
+      if (poseVisibleCount.value >= filteredPoses.value.length) poseObserver.value?.disconnect()
+    },
+    { root: posePickerGridRef.value ?? null, rootMargin: '240px' },
+  )
+  poseObserver.value.observe(sentinel)
+}
+
+function setMode(m: 'single' | 'fusion' | 'pose') {
+  mode.value = m
+  if (m === 'pose') {
+    if (!prompt.value.trim()) prompt.value = POSE_DEFAULT_PROMPT
+    usePe.value = true
+  } else {
+    usePe.value = false
+  }
+}
+
+async function openPosePicker() {
+  posePickerOpen.value = true
+  if (!poseLoaded.value) await loadPoses()
+  await nextTick()
+  observePoseSentinel()
+}
+
+async function onPoseGroupChange() {
+  await loadPoses()
+  await nextTick()
+  observePoseSentinel()
+}
+
+function onPoseFile(f: File) {
+  poseFile.value = f
+  poseRefName.value = ''
+  poseSrcMode.value = false
+  poseSrcUrl.value = URL.createObjectURL(f)
+}
+
+function pickPose(name: string, url: string) {
+  poseRefName.value = name
+  poseFile.value = null
+  poseSrcMode.value = true
+  poseSrcUrl.value = url
+  posePickerOpen.value = false
+}
+
+function clearPose() {
+  poseFile.value = null
+  poseRefName.value = ''
+  poseSrcMode.value = false
+  poseSrcUrl.value = ''
+}
+
 function onSelect(p: { url: string; stamp: string; image: string; prompt: string; source?: string; sources?: string[]; params?: Record<string, unknown> | null }) {
   const ph = p.stamp.startsWith('task:')
   viewingRunning.value = false
@@ -389,7 +483,7 @@ function onSelect(p: { url: string; stamp: string; image: string; prompt: string
   }
   // 历史条目与当前模式不匹配 → 自动切换对应模式（生成中占位任务不切换）
   if (!ph) {
-    const want = isFusionRun(histRuns.value.find((r) => r.stamp === p.stamp)) ? 'fusion' : 'single'
+    const want = runMode(histRuns.value.find((r) => r.stamp === p.stamp))
     if (mode.value !== want) mode.value = want
   }
   // 生成中任务无成图：不动预览，仅回填参数
@@ -418,6 +512,19 @@ function onSelect(p: { url: string; stamp: string; image: string; prompt: string
       fusionSrcUrls.value = []
     }
   }
+  // 姿势迁移历史：sources 第一张=人物主体，第二张=姿势参考（服务端引用模式）
+  if (mode.value === 'pose' && !ph) {
+    if (p.sources?.length) {
+      srcMode.value = true
+      srcStamp.value = p.stamp
+      srcImage.value = p.sources[0]
+      originalUrl.value = assetUrl(`/api/outputs/${p.stamp}/${p.sources[0]}`)
+      poseSrcMode.value = true
+      poseFile.value = null
+      poseRefName.value = ''
+      poseSrcUrl.value = p.sources[1] ? assetUrl(`/api/outputs/${p.stamp}/${p.sources[1]}`) : ''
+    }
+  }
   // 历史选中即进入服务端引用模式：提交时用 src_stamp/src_image 作为原图源。
   // 底图必须与左侧预览一致：优先用原图 source；仅当历史无原图（文生图派生编辑）时回退结果图 image。
   if (p.stamp && mode.value === 'single') {
@@ -432,6 +539,7 @@ function onSelect(p: { url: string; stamp: string; image: string; prompt: string
   const t = typeof pr.prompt === 'string' && pr.prompt ? pr.prompt : p.prompt
   if (t) prompt.value = t
   if (pr.model) model.value = String(pr.model)
+  usePe.value = pr.use_pe === true
   if (pr.num_inference_steps != null) steps.value = Number(pr.num_inference_steps)
   if (pr.seed != null && pr.seed !== '') seed.value = Number(pr.seed)
   // 输出尺寸回填：历史任务带 width/height → 恢复自定义模式
@@ -468,12 +576,24 @@ onMounted(() => {
   // 组件挂载兜底：query 带入的原图，滑块拉到最右侧（immediate watch 可能早于挂载）
   if (jumpedFromQuery.value) nextTick(() => sliderRef.value?.setPos(100))
 })
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  poseObserver.value?.disconnect()
+})
 
 async function submit() {
   if (mode.value === 'single') {
     if (!imageFile.value && !(srcMode.value && srcStamp.value && srcImage.value)) {
       error.value = t('edit.requireOriginal')
+      return
+    }
+  } else if (mode.value === 'pose') {
+    if (!imageFile.value && !(srcMode.value && srcStamp.value && srcImage.value)) {
+      error.value = t('edit.requirePerson')
+      return
+    }
+    if (!poseRefName.value && !poseFile.value) {
+      error.value = t('edit.requirePose')
       return
     }
   } else {
@@ -503,7 +623,23 @@ async function submit() {
       form.append('width', String(w))
       form.append('height', String(h))
     }
-    if (mode.value === 'fusion') {
+    if (mode.value === 'pose') {
+      form.append('mode', 'pose')
+      form.append('use_pe', String(usePe.value))
+      // 人物主体图：历史引用 或 上传
+      if (srcMode.value && srcStamp.value && srcImage.value) {
+        form.append('src_stamp', srcStamp.value)
+        form.append('src_image', srcImage.value)
+      } else {
+        form.append('image', imageFile.value as File)
+      }
+      // 姿势参考图：姿势库选图优先，其次上传
+      if (poseRefName.value) {
+        form.append('pose_ref', poseRefName.value)
+      } else {
+        form.append('images', poseFile.value as File)
+      }
+    } else if (mode.value === 'fusion') {
       // 历史素材引用：src_stamp + src_images（文件名列）；否则上传文件
       const srcNames = fusionSrcUrls.value.filter(Boolean).map((u) => u.split('/').pop() ?? '')
       if (fusionSrcMode.value && srcStamp.value && srcNames.length) {
@@ -547,23 +683,48 @@ async function submit() {
           type="button"
           class="mode-btn"
           :class="{ on: mode === 'single' }"
-          @click="mode = 'single'"
+          @click="setMode('single')"
         >{{ t('edit.modeSingle') }}</button>
         <button
           type="button"
           class="mode-btn"
           :class="{ on: mode === 'fusion' }"
-          @click="mode = 'fusion'"
+          @click="setMode('fusion')"
         >{{ t('edit.modeFusion') }}</button>
+        <button
+          type="button"
+          class="mode-btn"
+          :class="{ on: mode === 'pose' }"
+          @click="setMode('pose')"
+        >{{ t('edit.modePose') }}</button>
       </div>
 
       <FieldGroup :title="t('edit.model')">
         <ModelSelector v-model="model" model-id="qwen-image-2.1" :options="EDIT_MODELS" />
       </FieldGroup>
 
-      <FieldGroup :title="mode === 'single' ? t('edit.srcSingle') : t('edit.srcFusion')">
+      <FieldGroup :title="mode === 'single' ? t('edit.srcSingle') : mode === 'pose' ? t('edit.srcPose') : t('edit.srcFusion')">
         <template v-if="mode === 'single'">
           <FileDropUpload :preview-url="originalUrl" @file="onImage" />
+        </template>
+        <template v-else-if="mode === 'pose'">
+          <div class="pose-slots">
+            <div class="pose-slot">
+              <div class="pose-slot-label">{{ t('edit.srcPose') }}</div>
+              <FileDropUpload :preview-url="originalUrl" @file="onImage" />
+            </div>
+            <div class="pose-slot">
+              <div class="pose-slot-label">{{ t('edit.srcPoseRef') }}</div>
+              <div v-if="poseSrcUrl" class="pose-preview">
+                <img :src="poseSrcUrl" alt="姿势参考" @click="openLightbox(poseSrcUrl)" />
+                <button class="pose-rm" type="button" @click="clearPose">×</button>
+              </div>
+              <FileDropUpload v-else :hide-hint="true" :fill="true" @file="onPoseFile" />
+              <button class="pose-lib-btn" type="button" @click="openPosePicker">
+                {{ t('edit.pickFromLibrary') }}
+              </button>
+            </div>
+          </div>
         </template>
         <template v-else>
           <div class="fusion-slots">
@@ -591,6 +752,12 @@ async function submit() {
           <PromptOptimizerModal v-model="prompt" :model-id="model" @apply="(val: string) => (prompt = val)" />
         </div>
         <textarea v-model="prompt" rows="3" :placeholder="t('edit.promptPlaceholder')"></textarea>
+        <div v-if="mode === 'pose'" class="pe-toggle">
+          <label class="pe-check">
+            <input type="checkbox" v-model="usePe" />
+            <span>{{ t('edit.usePe') }}</span>
+          </label>
+        </div>
       </FieldGroup>
 
       <div class="sampling-group">
@@ -644,7 +811,7 @@ async function submit() {
       <div class="execute">
         <div v-if="error" class="error">{{ error }}</div>
         <button class="btn generate" :disabled="busy" @click="submit">
-          {{ busy ? t('edit.submitting') : mode === 'single' ? t('edit.startSingle') : t('edit.startFusion') }}
+          {{ busy ? t('edit.submitting') : mode === 'single' ? t('edit.startSingle') : mode === 'pose' ? t('edit.startPose') : t('edit.startFusion') }}
         </button>
         <div v-if="store.activeCount > 0" class="queue-hint">{{ t('edit.queueHint') }}</div>
       </div>
@@ -777,6 +944,32 @@ async function submit() {
     <div v-if="lightboxUrl" class="lightbox" @click="closeLightbox">
       <button type="button" class="lightbox-close" :title="t('opt.close')" @click.stop="closeLightbox">×</button>
       <img :src="lightboxUrl" alt="预览放大" class="lightbox-img" @click.stop />
+    </div>
+
+    <!-- 姿势库弹层：分组筛选 + 分批懒加载 -->
+    <div v-if="posePickerOpen" class="pose-picker-mask" @click.self="posePickerOpen = false">
+      <div class="pose-picker card">
+        <div class="pose-picker-head">
+          <span class="pose-picker-title">{{ t('edit.poseLibrary') }}</span>
+          <select v-model="poseGroupFilter" class="pose-group-select" @change="onPoseGroupChange">
+            <option v-for="g in POSE_GROUP_OPTIONS" :key="g" :value="g">{{ g === 'all' ? 'all' : g }}</option>
+          </select>
+          <button class="pose-picker-close" type="button" @click="posePickerOpen = false">×</button>
+        </div>
+        <div ref="posePickerGridRef" class="pose-grid">
+          <button
+            v-for="p in visiblePoses"
+            :key="p.name"
+            type="button"
+            class="pose-item"
+            @click="pickPose(p.name, p.thumb_url)"
+          >
+            <img :src="p.thumb_url" :alt="p.name" loading="lazy" />
+          </button>
+          <div v-if="!visiblePoses.length" class="pose-empty">{{ t('upload.requireImage') }}</div>
+          <div ref="poseSentinelRef" class="pose-sentinel"></div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -1267,5 +1460,162 @@ textarea {
   .fc-side {
     min-height: 180px;
   }
+}
+
+/* ---- 姿势迁移 ---- */
+.pose-slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pose-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pose-slot-label {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.pose-preview {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-elev);
+}
+.pose-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pose-rm {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 5;
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.85);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+.pose-lib-btn {
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pose-lib-btn:hover {
+  border-color: var(--gradient-brand);
+  color: var(--text);
+}
+.pe-toggle {
+  margin-top: 6px;
+}
+.pe-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.pe-check input {
+  accent-color: var(--gradient-brand);
+}
+
+/* ---- 姿势库弹层 ---- */
+.pose-picker-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.pose-picker {
+  width: min(720px, 92vw);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel, #1c1f26);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.pose-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.pose-picker-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.pose-group-select {
+  margin-left: auto;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.pose-picker-close {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  font-size: 16px;
+  cursor: pointer;
+}
+.pose-grid {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+.pose-item {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  padding: 0;
+  cursor: pointer;
+}
+.pose-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.pose-item:hover {
+  border-color: var(--gradient-brand);
+}
+.pose-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--text-dim);
+  padding: 24px 0;
+}
+.pose-sentinel {
+  height: 1px;
 }
 </style>

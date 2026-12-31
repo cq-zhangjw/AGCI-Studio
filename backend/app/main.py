@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import config
-from .routers import gallery, models, novel, outputs, prompt, tasks, voices, common, setup
+from .routers import gallery, models, novel, outputs, poses, prompt, tasks, voices, common, setup
 from .task_manager import TaskManager
 
 app = FastAPI(title="AI 工作站", version="0.1.0")
@@ -38,6 +38,7 @@ app.include_router(voices.router)
 app.include_router(novel.router)
 app.include_router(common.router)
 app.include_router(setup.router)
+app.include_router(poses.router)
 
 
 @app.get("/api/health")

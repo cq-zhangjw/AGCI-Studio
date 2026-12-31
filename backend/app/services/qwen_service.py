@@ -147,6 +147,28 @@ def edit_image(task, image_path: Path, mark_path: Optional[Path], mask_path: Opt
         preview_interval=_preview_interval(steps),
     )
     image_paths: list = p.get("_image_paths") or []
+
+    # PE-I2I 前置增强（姿势迁移等）：先把短指令 + 参考图扩写成结构化提示词，再喂扩散模型。
+    # 参考图顺序即 <image1>/<image2>：image1=人物主体，image2=姿势参考。
+    if p.get("use_pe") and image_paths:
+        from utils import pe_i2i_util
+
+        try:
+            task.add_log("PE-I2I 提示词增强中…")
+            enhancer = pe_i2i_util.PEI2IEnhancer(log_callback=task.add_log)
+            pe_result = enhancer.enhance(image_paths, p["prompt"], seed=p.get("seed"))
+            rewritten = (pe_result.get("rewritten_prompt") or "").strip()
+            if rewritten:
+                p["optimized_prompt"] = rewritten
+                p["prompt"] = rewritten
+                kwargs["prompt"] = rewritten
+                task.add_log("PE-I2I 增强完成，使用改写后提示词")
+            else:
+                p["optimized_prompt"] = ""
+                task.add_log("PE-I2I 未返回有效改写，回退原指令", "warn")
+        except Exception as exc:  # noqa: BLE001
+            p["optimized_prompt"] = ""
+            task.add_log(f"PE-I2I 增强失败，回退原指令: {exc}", "warn")
     # 参考图编辑模型（FLUX.2 / FLUX.3 Klein、LongCat-Image-Edit），不支持 Qwen 专用的画圈/遮罩局部标注，统一走参考图全图编辑
     _FLUX_REF_MODELS = {"flux-2-klein-9b", "flux-3-klein", "longcat-image-edit"}
     is_flux = task.payload.get("model") in _FLUX_REF_MODELS

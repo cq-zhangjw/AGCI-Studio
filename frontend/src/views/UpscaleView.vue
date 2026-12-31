@@ -65,9 +65,14 @@ watch(
 // 放大历史选中预览：有原图副本(source) → 滑块对比；否则单图
 const historyPreview = ref<{ url: string; stamp: string; image: string; source: string } | null>(null)
 const galleryRef = ref<InstanceType<typeof HistoryGallery> | null>(null)
+const historyInitDone = ref(false)
 
 // 初始加载（无任何预览时）自动预览最近一条放大历史，对齐文生图/编辑页
 function onHistoryLoaded(runs: OutputRun[]) {
+  if (!historyInitDone.value) {
+    historyInitDone.value = true
+    return
+  }
   if (historyPreview.value || originalUrl.value || store.lastResult?.outputs?.length) return
   const first = runs.find((r) => r.images.length)
   if (first) galleryRef.value?.selectRun(first.stamp)

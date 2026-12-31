@@ -116,9 +116,14 @@ const previewUrl = computed(() => {
 
 const historyRef = ref<InstanceType<typeof HistoryGallery> | null>(null)
 const historyRuns = ref<OutputRun[]>([])
+const historyInitDone = ref(false)
 
 function onHistoryLoaded(runs: OutputRun[]) {
   historyRuns.value = runs
+  if (!historyInitDone.value) {
+    historyInitDone.value = true
+    return
+  }
   if (!preview.value && !store.lastResult?.outputs?.length) {
     const first = runs.find((r) => r.images.length)
     if (first) historyRef.value?.selectRun(first.stamp)

@@ -20,6 +20,7 @@ frontend/dist/
 models/
 outputs/
 db/
+resources/
 
 # ---- CLI engines & vendored runtimes (huge; exe + dependent dll, re-download as needed; see docs/60) ----
 cli/
@@ -60,3 +61,7 @@ logs/
 # ---- LoRA 合并专用环境与中间产物（本机验证用，不入库）----
 .venv_merge/
 merge_tmp/
+
+# ---- 根目录临时调试脚本 / 探测产物（本机验证用，不入库）----
+/_*
+/resp1.json

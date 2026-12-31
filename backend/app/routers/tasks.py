@@ -1,4 +1,4 @@
-﻿"""任务提交 / 查询 / SSE 进度接口。"""
+"""任务提交 / 查询 / SSE 进度接口。"""
 
 import asyncio
 import re
@@ -19,6 +19,7 @@ from ..services import (
     voice_library,
 )
 from .models import last_stats
+from utils import paths
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -115,6 +116,17 @@ def _resolve_src(src_stamp: str, src_image: str) -> Path:
     return p
 
 
+def _resolve_pose_ref(name: str) -> Path:
+    """解析姿势库选图文件名到本地大图，拒绝路径穿越。"""
+    name = (name or "").strip()
+    if not re.match(r"^[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp|bmp)$", name, re.IGNORECASE):
+        raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "非法姿势图文件名"})
+    p = paths.REF_POSE_DIR / name
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail={"code": "POSE_NOT_FOUND", "message": f"姿势图不存在: {name}"})
+    return p
+
+
 def _check_size(width: int, height: int):
     if width * height > config.MAX_TASK_PIXELS:
         raise HTTPException(
@@ -157,11 +169,17 @@ async def submit_edit(
     composite: bool = Form(True),
     feather: int = Form(20),
     model: str = Form("qwen-image-2.1"),
-    mode: str = Form("edit"),  # edit = 全图/多图编辑；refine = 图像精修（标注局部），用于历史隔离
+    mode: str = Form("edit"),  # edit = 全图/多图编辑；refine = 图像精修；pose = 姿势迁移
     marks: Optional[str] = Form(None),  # 精修标注存档（JSON：user + marks[]），随产物落盘供历史复原
     width: Optional[int] = Form(None),
     height: Optional[int] = Form(None),
+    use_pe: bool = Form(False),  # pose 模式：生成前是否先用 PE-I2I 增强提示词
+    pose_ref: Optional[str] = Form(None),  # pose 模式：姿势库选图文件名（与上传姿势图二选一）
 ):
+    is_pose = mode == "pose"
+    if is_pose:
+        # 姿势迁移固定走 Qwen-Image-2.1
+        model = "qwen-image-2.1"
     if model not in _EDITABLE_MODELS:
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": f"不支持的模型: {model}"})
     if (width is None) != (height is None):
@@ -179,11 +197,53 @@ async def submit_edit(
     src_list = [s.strip() for s in (src_images or "").split(",") if s.strip()]
     if src_list and not src_stamp:
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "多图引用需要 src_stamp"})
-    if not has_single and not multi and not src_list:
+    if is_pose:
+        if not src_list and not has_single:
+            raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "需要上传人物主体图"})
+        if not src_list and not pose_ref and not multi:
+            raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "需要选择或上传姿势参考图"})
+    elif not has_single and not multi and not src_list:
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "需要上传图片或指定 src_stamp/src_image"})
     # 先落盘上传文件，再提交任务（避免 worker 竞态读到未写入的文件路径）
     pre_task = manager.pre_register("edit")
     try:
+        if is_pose:
+            if src_list:
+                # 历史批次重新提交：人物 / 姿势两张素材均为服务端引用
+                image_paths = [_resolve_src(src_stamp, s) for s in src_list]
+            else:
+                # 人物主体图：上传 或 历史引用；姿势参考图：姿势库选图优先，其次上传
+                person_path: Optional[Path] = (
+                    _save_upload(image, pre_task.id, "person") if image
+                    else _resolve_src(src_stamp, src_image) if src_stamp and src_image
+                    else None
+                )
+                if pose_ref:
+                    pose_path = _resolve_pose_ref(pose_ref)
+                else:
+                    pose_path = _save_upload(multi[0], pre_task.id, "pose")
+                if person_path is None:
+                    raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "需要上传人物主体图"})
+                image_paths = [person_path, pose_path]
+            payload = {
+                "prompt": prompt,
+                "original_prompt": prompt,
+                "optimized_prompt": "",
+                "use_pe": bool(use_pe),
+                "model": model,
+                "mode": "pose",
+                "marks": marks,
+                "annotation_style": annotation_style,
+                "num_inference_steps": num_inference_steps,
+                "seed": seed,
+                "composite": composite,
+                "feather": feather,
+                "width": width,
+                "height": height,
+                "_image_paths": [str(p) for p in image_paths],
+            }
+            task = manager.submit("edit", payload, task_id=pre_task.id)
+            return {"task_id": task.id, "status": task.status}
         if src_list:
             # 融合历史引用：直接使用服务端素材文件，不重复落盘
             image_paths = [_resolve_src(src_stamp, s) for s in src_list]

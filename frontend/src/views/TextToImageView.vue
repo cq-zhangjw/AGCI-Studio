@@ -220,6 +220,7 @@ const previewUrl = computed(() => {
 // ---- 历史记录快速导航：←/→ 切换前后历史并回填参数 ----
 const historyRuns = ref<OutputRun[]>([])
 const historyRef = ref<InstanceType<typeof HistoryGallery> | null>(null)
+const historyInitDone = ref(false)
 const hasHistory = computed(() => historyRuns.value.some((r) => r.images.length))
 
 // 当前预览在历史列表中的位置（用于计数徽标）
@@ -233,6 +234,11 @@ const curHistIndex = computed(() => {
 
 function onHistoryLoaded(runs: OutputRun[]) {
   historyRuns.value = runs
+  // 首次历史回调：只记录、不回填首条，保留表单自带默认提示词
+  if (!historyInitDone.value) {
+    historyInitDone.value = true
+    return
+  }
   // 默认展示最近一条历史（仅当当前没有任何预览、且没有从主页"做同款"回填时，避免覆盖带入内容）
   if (!preview.value && !store.lastResult?.outputs?.length && !reuseApplied.value) {
     const first = runs.find((r) => r.images.length)

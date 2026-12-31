@@ -65,7 +65,7 @@ _DEFAULTS: Dict[str, Any] = {
         "sd-cli": {
             "exe": "cli/sd_cpp/bin/sd-cli.exe",
             "model_dir": "models/image",
-            "ref_max_side": 1536,
+            "ref_max_side": 1580,
             "model_config": {
                 "qwen-image-2.1": {
                     "label": "Qwen-Image-2.1",
@@ -291,7 +291,7 @@ SD_CPP_EXE: Path = _resolve(_sd.get("exe"))  # type: ignore[assignment]
 SD_CPP_MODEL_DIR: Path = _resolve(_sd.get("model_dir"))  # type: ignore[assignment]
 
 # 参考图安全边界：长边 ≤ 该值时等比缩小后再送入模型，避免大图撑爆显存。
-IMAGE_REF_MAX_SIDE: int = int(_sd.get("ref_max_side") or 1536)
+IMAGE_REF_MAX_SIDE: int = int(_sd.get("ref_max_side") or 1580)
 
 _IMAGE_COMPONENT_KEYS = ("diffusion", "llm", "llm_vision", "vae", "tokenizer")
 
@@ -450,6 +450,26 @@ _ninfer_model = _ninfer.get("model")
 NINFER_MODEL: Optional[Path] = _resolve(_ninfer_model)  # type: ignore[assignment]
 
 
+# ---- PE-I2I 提示词增强（llama-cli 单次子进程，非 server）----
+_pe = _cli("llm", "pe_i2i")
+PE_I2I_CLI_DIR: Optional[Path] = _resolve(_pe.get("cli"))
+PE_I2I_EXE: Optional[Path] = (PE_I2I_CLI_DIR / _pe["exe"]) if (_pe.get("exe") and PE_I2I_CLI_DIR) else None
+PE_I2I_MODEL_DIR: Optional[Path] = _resolve(_pe.get("model_dir"))
+PE_I2I_MODEL: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _pe.get("model"))
+PE_I2I_MMPROJ: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _pe.get("mmproj"))
+PE_I2I_SYSTEM_PROMPT: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _pe.get("system_prompt"))
+PE_I2I_DEVICE: str = str(_pe.get("device", "Vulkan0"))
+PE_I2I_CONTEXT: int = int(_pe.get("context", 12288))
+PE_I2I_MAX_TOKENS: int = int(_pe.get("max_tokens", 1024))
+PE_I2I_TEMP: float = float(_pe.get("temperature", 1.0))
+PE_I2I_TOP_P: float = float(_pe.get("top_p", 0.95))
+PE_I2I_TOP_K: int = int(_pe.get("top_k", 20))
+PE_I2I_TIMEOUT: int = int(_pe.get("timeout", 120))
+
+# 姿势库目录（姿势迁移模式选图；项目内静态资源，后端按文件名提供访问）
+REF_POSE_DIR: Path = PROJECT_ROOT / "resources" / "ref_poses"
+
+
 # decide · zero-shot 分类探针（CPU，读候选字母 logits + softmax）
 _decide = _CONFIG.get("decide", {})
 DECIDE_MODEL_DIR: Optional[Path] = _resolve(_decide.get("model_dir"))
@@ -498,6 +518,11 @@ def health_check() -> List[Dict[str, Any]]:
 
     _add("llm", "ninfer cli", "exe", NINFER_EXE)
     _add("llm", "ninfer model", "model", NINFER_MODEL)
+
+    _add("llm", "pe-i2i cli", "exe", PE_I2I_EXE)
+    _add("llm", "pe-i2i model", "model", PE_I2I_MODEL)
+    _add("llm", "pe-i2i mmproj", "model", PE_I2I_MMPROJ)
+    _add("llm", "pe-i2i system prompt", "model", PE_I2I_SYSTEM_PROMPT)
 
     _add("decide", "decision model", "model", DECIDE_MODEL_FILE)
 

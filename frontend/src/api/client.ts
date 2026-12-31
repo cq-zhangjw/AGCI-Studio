@@ -66,6 +66,10 @@ export const api = {
       `/api/outputs?limit=${limit}${pinned != null ? `&pinned=${pinned}` : ''}${category ? `&category=${category}` : ''}${type ? `&type=${type}` : ''}`,
     ),
   task: (id: string) => getJSON<TaskDetail>(`/api/tasks/${id}`),
+  listPoses: (group?: string) =>
+    getJSON<{ poses: Array<{ name: string; group: string; thumb_url: string }> }>(
+      group ? `/api/poses?group=${encodeURIComponent(group)}` : '/api/poses',
+    ),
   tasks: (limit = 20) => getJSON<{ tasks: TaskDetail[] }>(`/api/tasks?limit=${limit}`),
   submitTextToImage: (body: {
     prompt: string
