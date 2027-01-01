@@ -450,21 +450,47 @@ _ninfer_model = _ninfer.get("model")
 NINFER_MODEL: Optional[Path] = _resolve(_ninfer_model)  # type: ignore[assignment]
 
 
-# ---- PE-I2I 提示词增强（llama-cli 单次子进程，非 server）----
-_pe = _cli("llm", "pe_i2i")
-PE_I2I_CLI_DIR: Optional[Path] = _resolve(_pe.get("cli"))
-PE_I2I_EXE: Optional[Path] = (PE_I2I_CLI_DIR / _pe["exe"]) if (_pe.get("exe") and PE_I2I_CLI_DIR) else None
-PE_I2I_MODEL_DIR: Optional[Path] = _resolve(_pe.get("model_dir"))
-PE_I2I_MODEL: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _pe.get("model"))
-PE_I2I_MMPROJ: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _pe.get("mmproj"))
-PE_I2I_SYSTEM_PROMPT: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _pe.get("system_prompt"))
-PE_I2I_DEVICE: str = str(_pe.get("device", "Vulkan0"))
-PE_I2I_CONTEXT: int = int(_pe.get("context", 12288))
-PE_I2I_MAX_TOKENS: int = int(_pe.get("max_tokens", 1024))
-PE_I2I_TEMP: float = float(_pe.get("temperature", 1.0))
-PE_I2I_TOP_P: float = float(_pe.get("top_p", 0.95))
-PE_I2I_TOP_K: int = int(_pe.get("top_k", 20))
-PE_I2I_TIMEOUT: int = int(_pe.get("timeout", 120))
+# ---- PE 提示词增强（llama-cli 单次子进程，非 server；I2I 带图 / T2I 纯文本）----
+_llama = _cli("llm", "llama-cli")
+PE_CLI_DIR: Optional[Path] = _resolve(_llama.get("dir"))
+PE_CLI_EXE: Optional[Path] = (PE_CLI_DIR / _llama["exe"]) if (_llama.get("exe") and PE_CLI_DIR) else None
+_pe_model_config: Dict[str, Any] = _llama.get("model_config", {}) or {}
+
+
+def _pe_section(key: str) -> Dict[str, Any]:
+    v = _pe_model_config.get(key)
+    return v if isinstance(v, dict) else {}
+
+
+# PE-I2I：带参考图的编辑指令增强
+_i2i = _pe_section("pe_i2i")
+PE_I2I_CLI_DIR = PE_CLI_DIR
+PE_I2I_EXE = PE_CLI_EXE
+PE_I2I_MODEL_DIR: Optional[Path] = _resolve(_i2i.get("model_dir"))
+PE_I2I_MODEL: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _i2i.get("model"))
+PE_I2I_MMPROJ: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _i2i.get("mmproj"))
+PE_I2I_SYSTEM_PROMPT: Optional[Path] = _rel(PE_I2I_MODEL_DIR, _i2i.get("system_prompt"))
+PE_I2I_DEVICE: str = str(_i2i.get("device", "Vulkan0"))
+PE_I2I_CONTEXT: int = int(_i2i.get("context", 12288))
+PE_I2I_MAX_TOKENS: int = int(_i2i.get("max_tokens", 1024))
+PE_I2I_TEMP: float = float(_i2i.get("temperature", 1.0))
+PE_I2I_TOP_P: float = float(_i2i.get("top_p", 0.95))
+PE_I2I_TOP_K: int = int(_i2i.get("top_k", 20))
+PE_I2I_TIMEOUT: int = int(_i2i.get("timeout", 120))
+
+# PE-T2I：纯文生图提示词增强（无视觉塔 mmproj）
+_t2i = _pe_section("pe_t2i")
+PE_T2I_MODEL_DIR: Optional[Path] = _resolve(_t2i.get("model_dir"))
+PE_T2I_MODEL: Optional[Path] = _rel(PE_T2I_MODEL_DIR, _t2i.get("model"))
+PE_T2I_SYSTEM_PROMPT: Optional[Path] = _rel(PE_T2I_MODEL_DIR, _t2i.get("system_prompt"))
+PE_T2I_DEVICE: str = str(_t2i.get("device", "Vulkan0"))
+PE_T2I_CONTEXT: int = int(_t2i.get("context", 8192))
+PE_T2I_MAX_TOKENS: int = int(_t2i.get("max_tokens", 1024))
+PE_T2I_TEMP: float = float(_t2i.get("temperature", 1.0))
+PE_T2I_TOP_P: float = float(_t2i.get("top_p", 0.95))
+PE_T2I_TOP_K: int = int(_t2i.get("top_k", 20))
+PE_T2I_TIMEOUT: int = int(_t2i.get("timeout", 120))
+
 
 # 姿势库目录（姿势迁移模式选图；项目内静态资源，后端按文件名提供访问）
 REF_POSE_DIR: Path = PROJECT_ROOT / "resources" / "ref_poses"
@@ -523,6 +549,10 @@ def health_check() -> List[Dict[str, Any]]:
     _add("llm", "pe-i2i model", "model", PE_I2I_MODEL)
     _add("llm", "pe-i2i mmproj", "model", PE_I2I_MMPROJ)
     _add("llm", "pe-i2i system prompt", "model", PE_I2I_SYSTEM_PROMPT)
+
+    _add("llm", "pe-t2i cli", "exe", PE_CLI_EXE)
+    _add("llm", "pe-t2i model", "model", PE_T2I_MODEL)
+    _add("llm", "pe-t2i system prompt", "model", PE_T2I_SYSTEM_PROMPT)
 
     _add("decide", "decision model", "model", DECIDE_MODEL_FILE)
 

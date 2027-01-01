@@ -25,6 +25,11 @@ from PIL import Image  # noqa: E402
 _utils: dict[str, QwenImage21Util] = {}
 
 
+def _is_qwen_image(model: str) -> bool:
+    """是否为 qwen-image 系列（PE 提示词增强仅对该系列生效）。"""
+    return bool(model) and model.startswith("qwen-image")
+
+
 def get_util(model: str = "qwen-image-2.1") -> QwenImage21Util:
     """按模型名返回 GGUF 引擎（各模型各自缓存一个单例）。
 
@@ -113,6 +118,28 @@ def text_to_image(task) -> List[Path]:
     util.log_callback = task.add_log
     p = task.payload
     steps = _steps_for(task)
+
+    # PE-T2I 前置增强（文生图）：先把短词扩写成结构化英文长提示词，再喂扩散模型。
+    # 仅 qwen-image 系列生效；失败回退原提示词，不阻塞出图。
+    if p.get("use_pe") and _is_qwen_image(p.get("model", "qwen-image-2.1")):
+        from utils import pe_i2i_util
+
+        try:
+            task.add_log("PE-T2I 提示词增强中…")
+            enhancer = pe_i2i_util.PET2IEnhancer(log_callback=task.add_log)
+            pe_result = enhancer.enhance(p["prompt"], seed=p.get("seed"))
+            rewritten = (pe_result.get("rewritten_prompt") or "").strip()
+            if rewritten:
+                p["optimized_prompt"] = rewritten
+                p["prompt"] = rewritten
+                task.add_log("PE-T2I 增强完成，使用改写后提示词")
+            else:
+                p["optimized_prompt"] = ""
+                task.add_log("PE-T2I 未返回有效改写，回退原指令", "warn")
+        except Exception as exc:  # noqa: BLE001
+            p["optimized_prompt"] = ""
+            task.add_log(f"PE-T2I 增强失败，回退原指令: {exc}", "warn")
+
     result = util.text_to_image(
         prompt=p["prompt"],
         negative_prompt=p.get("negative_prompt"),
@@ -150,7 +177,7 @@ def edit_image(task, image_path: Path, mark_path: Optional[Path], mask_path: Opt
 
     # PE-I2I 前置增强（姿势迁移等）：先把短指令 + 参考图扩写成结构化提示词，再喂扩散模型。
     # 参考图顺序即 <image1>/<image2>：image1=人物主体，image2=姿势参考。
-    if p.get("use_pe") and image_paths:
+    if p.get("use_pe") and image_paths and _is_qwen_image(p.get("model", "")):
         from utils import pe_i2i_util
 
         try:

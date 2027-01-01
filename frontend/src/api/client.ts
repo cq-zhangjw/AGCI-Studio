@@ -81,6 +81,7 @@ export const api = {
     num_inference_steps: number
     seed?: number | null
     guidance_scale?: number
+    use_pe?: boolean
   }) => postJSON<{ task_id: string }>('/api/tasks/text-to-image', body),
   submitEdit: (form: FormData) => postForm<{ task_id: string }>('/api/tasks/edit', form),
   submitKoutu: (form: FormData) => postForm<{ task_id: string }>('/api/tasks/koutu', form),

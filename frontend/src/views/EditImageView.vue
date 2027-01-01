@@ -56,6 +56,8 @@ const poseSentinelRef = ref<HTMLElement | null>(null)
 const posePickerGridRef = ref<HTMLElement | null>(null)
 const POSE_GROUP_OPTIONS = ['all', 'full_sexy', 'full_single', 'pair60', 'upper80v2']
 const model = ref('qwen-image-2.1')
+// PE 提示词增强仅对 qwen-image 系列生效
+const isQwenModel = computed(() => model.value.startsWith('qwen-image'))
 const steps = ref(24)
 const seed = ref(0) // 0 = 随机
 // 输出尺寸：false=跟随原图（默认，兼容旧行为）；true=自定义宽高
@@ -752,7 +754,7 @@ async function submit() {
           <PromptOptimizerModal v-model="prompt" :model-id="model" @apply="(val: string) => (prompt = val)" />
         </div>
         <textarea v-model="prompt" rows="3" :placeholder="t('edit.promptPlaceholder')"></textarea>
-        <div v-if="mode === 'pose'" class="pe-toggle">
+        <div v-if="mode === 'pose' && isQwenModel" class="pe-toggle">
           <label class="pe-check">
             <input type="checkbox" v-model="usePe" />
             <span>{{ t('edit.usePe') }}</span>

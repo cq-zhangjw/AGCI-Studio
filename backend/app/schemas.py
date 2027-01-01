@@ -21,6 +21,7 @@ class TextToImageRequest(BaseModel):
     num_inference_steps: int = Field(20, ge=1, le=100)
     seed: Optional[int] = Field(None, ge=0, le=2**32 - 1)
     guidance_scale: Optional[float] = Field(None, ge=0, le=20)
+    use_pe: bool = Field(False, description="是否先走 PE-T2I 提示词增强再推理（仅 qwen-image 系列）")
 
 
 class VideoTaskRequest(BaseModel):

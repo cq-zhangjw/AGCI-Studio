@@ -28,6 +28,7 @@ const { t } = useI18n()
 const prompt = ref('夏日冰饮节海报：夏日冰饮节主标题、冰爽一夏副标题、冰饮与水果元素、渐变蓝橙背景、商业促销设计')
 const negative = ref('blurry, low quality, watermark, text artifacts')
 const model = ref('qwen-image-2.1')
+const usePe = ref(false) // PE-T2I 提示词增强（仅 qwen-image 系列）
 const ratio = ref('16:9')
 const steps = ref(20)
 const showSampling = ref(false) // 采样参数折叠（默认折叠，普通用户不关心）
@@ -185,6 +186,9 @@ const MODEL_IDS = computed(() => {
   const ids = modelStore.models.map((m) => m.id).filter((id) => id !== 'longcat-image-edit')
   return ids.length ? ids : ['qwen-image-2.1', 'qwen-image-2.1-turbo', 'flux-2-klein-9b']
 })
+
+// PE 提示词增强仅对 qwen-image 系列生效
+const isQwenModel = computed(() => model.value.startsWith('qwen-image'))
 
 const latestTask = ref<any>(null)
 
@@ -403,6 +407,7 @@ function fillParams(q: Record<string, any>) {
   if (q.num_inference_steps) steps.value = Number(q.num_inference_steps)
   if (q.seed) seed.value = Number(q.seed)
   if (q.guidance_scale != null) cfg.value = Number(q.guidance_scale)
+  if (q.use_pe != null) usePe.value = Boolean(q.use_pe)
   // 主页"做同款"带入的图：回显到结果区作为参照（不进入历史选中逻辑）
   if (q._preview_url) {
     const seg = String(q._preview_url).split('?')[0].split('/')
@@ -529,6 +534,7 @@ async function generate() {
       num_inference_steps: steps.value,
       seed: seed.value || null,
       guidance_scale: cfg.value > 0 ? cfg.value : undefined,
+      use_pe: isQwenModel.value ? usePe.value : false,
     })
     store.track(res.task_id, 'text-to-image')
     latestTask.value = store.tasks[res.task_id]
@@ -567,6 +573,12 @@ async function generate() {
           </div>
         </div>
         <textarea v-model="prompt" :rows="4" :placeholder="t('t2i.promptPlaceholder')"></textarea>
+        <div v-if="isQwenModel" class="pe-toggle">
+          <label class="pe-check">
+            <input type="checkbox" v-model="usePe" />
+            <span>{{ t('edit.usePe') }}</span>
+          </label>
+        </div>
 
         <label>{{ t('t2i.negative') }}</label>
         <input v-model="negative" :placeholder="t('t2i.negativePlaceholder')" />
@@ -1394,5 +1406,19 @@ textarea {
   .preview-area {
     min-height: 280px;
   }
+}
+.pe-toggle {
+  margin-top: 6px;
+}
+.pe-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.pe-check input {
+  accent-color: var(--gradient-brand);
 }
 </style>

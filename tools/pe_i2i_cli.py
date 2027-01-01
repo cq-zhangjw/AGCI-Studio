@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Qwen-Image-2.1 PE-I2I 提示词增强 · 命令行自测入口（薄壳）。
 
-核心封装在 ``utils/pe_i2i_util.py``，配置从 ``config.yaml -> llm.pe_i2i`` 读取；
+核心封装在 ``utils/pe_i2i_util.py``，配置从 ``config.yaml -> llm.llama-cli.model_config.pe_i2i`` 读取；
 本脚本仅用于命令行手工自测，后端链路请直接调用 ``utils.pe_i2i_util.PEI2IEnhancer``。
 
 用法：

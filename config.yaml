@@ -223,24 +223,40 @@ llm:
     # 模型文件：绝对路径原样使用；相对路径相对项目根解析
     model: models/llm/Ternary-Bonsai-2-27B-Abliterated-PQ2_0.v3.ninfer
 
-  # PE-I2I 提示词增强（Qwen-Image-2.1-PE-I2I，llama-cli 单次子进程，非 server）
-  pe_i2i:
-    # CLI 目录（exe 相对此目录）；模型文件相对 model_dir 解析
-    cli: cli/llama-b12387-bin-win-cuda-12.4-x64
+  # PE 提示词增强（Qwen-Image-2.1-PE 系列，llama-cli 单次子进程，非 server）
+  llama-cli:
+    dir: cli/llama-b12387-bin-win-cuda-12.4-x64
     exe: llama-cli.exe
-    model_dir: models/image/Qwen-Image-2.1-PE-I2I
-    model: Qwen-Image-2.1-PE-I2I.Q5_K_M.gguf
-    mmproj: Qwen-Image-2.1-PE-I2I.mmproj-bf16.gguf
-    system_prompt: assets/system_prompt.txt
-    # 后端：CUDA 对该 qwen35 SSM 混合架构图构建阶段崩溃（上游已知问题），默认 Vulkan；none=CPU 兜底
-    device: Vulkan0
-    context: 12288
-    max_tokens: 1024
-    temperature: 1.0
-    top_p: 0.95
-    top_k: 20
-    # 单次 PE-I2I 推理超时（秒），超时杀进程并回退原指令
-    timeout: 120
+    model_config:
+      # PE-I2I：带参考图的编辑指令增强（姿势迁移 / 多图融合）
+      pe_i2i:
+        # CLI 目录（exe 相对此目录）；模型文件相对 model_dir 解析
+        model_dir: models/llm/Qwen-Image-2.1-PE-I2I
+        model: Qwen-Image-2.1-PE-I2I.Q5_K_M.gguf
+        mmproj: Qwen-Image-2.1-PE-I2I.mmproj-bf16.gguf
+        system_prompt: assets/system_prompt.txt
+        # 后端：CUDA 对该 qwen35 SSM 混合架构图构建阶段崩溃（上游已知问题），默认 Vulkan；none=CPU 兜底
+        device: Vulkan0
+        context: 12288
+        max_tokens: 2048
+        temperature: 1.0
+        top_p: 0.95
+        top_k: 20
+        # 单次 PE-I2I 推理超时（秒），超时杀进程并回退原指令
+        timeout: 120
+      # PE-T2I：纯文生图提示词增强（无参考图、无视觉塔 mmproj）
+      pe_t2i:
+        model_dir: models/llm/qwen-image-2.1-PE-t2i
+        model: Qwen-Image-2.1-PE-T2I.Q5_K_M.gguf
+        system_prompt: system_prompt.txt
+        device: Vulkan0
+        context: 8192
+        max_tokens: 1024
+        temperature: 1.0
+        top_p: 0.95
+        top_k: 20
+        # 单次 PE-T2I 推理超时（秒），超时杀进程并回退原指令
+        timeout: 120
 
 # ---- decide：zero-shot 分类探针（CPU，按提示词判断作品分类，候选见 config/categories.json）----
 decide:
