@@ -394,12 +394,22 @@ function observePoseSentinel() {
   poseObserver.value = new IntersectionObserver(
     (entries) => {
       if (!entries[0].isIntersecting) return
-      poseVisibleCount.value += POSE_PAGE
-      if (poseVisibleCount.value >= filteredPoses.value.length) poseObserver.value?.disconnect()
+      loadMorePoses()
     },
     { root: posePickerGridRef.value ?? null, rootMargin: '240px' },
   )
   poseObserver.value.observe(sentinel)
+}
+
+function loadMorePoses() {
+  if (poseVisibleCount.value >= filteredPoses.value.length) return
+  poseVisibleCount.value = Math.min(poseVisibleCount.value + POSE_PAGE, filteredPoses.value.length)
+}
+
+function onPoseGridScroll(e: Event) {
+  const el = e.target as HTMLElement | null
+  if (!el) return
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 200) loadMorePoses()
 }
 
 function setMode(m: 'single' | 'fusion' | 'pose') {
@@ -958,7 +968,7 @@ async function submit() {
           </select>
           <button class="pose-picker-close" type="button" @click="posePickerOpen = false">×</button>
         </div>
-        <div ref="posePickerGridRef" class="pose-grid">
+        <div ref="posePickerGridRef" class="pose-grid" @scroll="onPoseGridScroll">
           <button
             v-for="p in visiblePoses"
             :key="p.name"
@@ -1588,31 +1598,43 @@ textarea {
   flex: 1;
   overflow-y: auto;
   padding: 12px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   gap: 10px;
 }
 .pose-item {
   position: relative;
+  width: calc((100% - 40px) / 5);
   aspect-ratio: 3 / 4;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border, #2e333d);
   border-radius: 10px;
   overflow: hidden;
   background: #ffffff;
   padding: 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
   cursor: pointer;
+  box-sizing: border-box;
 }
 .pose-item img {
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
+  object-position: center;
   display: block;
 }
 .pose-item:hover {
   border-color: var(--gradient-brand);
 }
 .pose-empty {
-  grid-column: 1 / -1;
+  width: 100%;
   text-align: center;
   color: var(--text-dim);
   padding: 24px 0;
