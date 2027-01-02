@@ -651,6 +651,7 @@ onBeforeUnmount(() => {
           v-else-if="afterUrl && beforeUrl && viewMode === 'compare'"
           :before="beforeUrl"
           :after="afterUrl"
+          checkerboard
           :labels="{ left: t('koutu.original'), right: t('koutu.result') }"
         />
 
@@ -902,15 +903,13 @@ onBeforeUnmount(() => {
   min-height: 260px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  /* 棋盘格底：透明 PNG 抠图结果能看出哪些区域已透明 */
-  background-color: var(--bg-elev);
+  /* 棋盘格底：透明 PNG 抠图结果能看出哪些区域已透明（相邻两色正方格交替） */
+  background-color: rgba(255, 255, 255, 0.04);
   background-image:
-    linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%);
-  background-size: 18px 18px;
-  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.12) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.12) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -1314,14 +1313,12 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   object-fit: cover;
   border-radius: 7px;
-  background-color: var(--panel);
+  background-color: rgba(255, 255, 255, 0.04);
   background-image:
-    linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%);
-  background-size: 12px 12px;
-  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.12) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.12) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
 }
 .run-thumb.placeholder {
   display: flex;

@@ -10,6 +10,8 @@ const props = defineProps<{
   before: string
   after?: string
   labels?: { left?: string; right?: string }
+  /** 透明背景用棋盘格预览（抠图场景）；默认纯色底，不影响放大/编辑等不透明结果 */
+  checkerboard?: boolean
 }>()
 
 const container = ref<HTMLElement | null>(null)
@@ -68,6 +70,7 @@ function onUp() {
   <div
     ref="container"
     class="ba"
+    :class="{ 'ba-checker': checkerboard }"
     @pointerdown="onDown"
     @pointermove="onMove"
     @pointerup="onUp"
@@ -99,6 +102,15 @@ function onUp() {
   user-select: none;
   touch-action: none;
   cursor: ew-resize;
+}
+/* 透明 PNG 棋盘格预览：相邻两色正方格交替（抠图场景） */
+.ba-checker {
+  background-color: rgba(255, 255, 255, 0.04);
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.12) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.12) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
 }
 .ba-img {
   position: absolute;
