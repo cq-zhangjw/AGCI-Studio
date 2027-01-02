@@ -216,7 +216,7 @@ upscale:
   # Kandinsky ImageSR 2.0 潜空间超分（sd.cpp DGL 运行时，Vulkan 后端）
   kandinsky:
     # 含 DGL 运行时的 sd-cli 新构建；与 image.sd-cli 的旧版 img_gen 引擎分开配置
-    exe: D:/Program Files/sd_cpp/bin/sd-cli.exe
+    exe: cli/sd_cpp/bin/sd-cli.exe
     # 模型根目录（dit gguf / vae ae.safetensors / *.dgl 脚本平铺于此）
     model_dir: models/Kandinsky-ImageSR
     script: upscale.dgl
@@ -236,7 +236,7 @@ llm:
 
   # PE 提示词增强（Qwen-Image-2.1-PE 系列，llama-cli 单次子进程，非 server）
   llama-cli:
-    dir: cli/llama-b12387-bin-win-cuda-12.4-x64
+    dir: cli/llama-cpp
     exe: llama-cli.exe
     model_config:
       # PE-I2I：带参考图的编辑指令增强（姿势迁移 / 多图融合）
