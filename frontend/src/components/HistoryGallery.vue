@@ -633,6 +633,7 @@ function instructText(run: OutputRun): string {
                 decoding="async"
               />
             </template>
+            <template v-else>
             <div
               v-if="isAudioFile(img)"
               class="audio-thumb"
@@ -665,6 +666,7 @@ function instructText(run: OutputRun): string {
               loading="lazy"
               decoding="async"
             />
+            </template>
           </div>
           <!-- 右：信息区（撑满剩余宽度） -->
           <div class="hg-info">
