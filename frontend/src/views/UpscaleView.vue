@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, assetUrl } from '@/api/client'
 import { downloadImage } from '@/utils/download'
@@ -92,18 +92,34 @@ function onHistoryImgLoad(e: Event) {
   if (el.naturalWidth) historySize.value = `${el.naturalWidth}×${el.naturalHeight}`
 }
 
-// 放大引擎：Real-ESRGAN（ncnn-vulkan 快速超分，秒级，不占 CUDA 显存）
-const engine = ref('realesrgan')
+// 放大引擎：Real-ESRGAN（ncnn-vulkan 快速超分）/ Kandinsky ImageSR（DiT 潜空间超分）
+const engine = ref<'realesrgan' | 'kandinsky'>('realesrgan')
 const ENGINES = [
   { value: 'realesrgan', label: 'Real-ESRGAN 快速超分' },
+  { value: 'kandinsky', label: 'Kandinsky ImageSR' },
 ]
 
-const SCALES = [
+const SCALES_REAL = [
   { value: '2', label: '2x' },
   { value: '3', label: '3x' },
   { value: '4', label: '4x' },
 ]
+const SCALES_KAND = [
+  { value: '1', label: '1x' },
+  { value: '2', label: '2x' },
+  { value: '4', label: '4x' },
+]
 const scale = ref('2')
+const creativity = ref('4')
+
+const SCALES = computed(() => (engine.value === 'kandinsky' ? SCALES_KAND : SCALES_REAL))
+
+const CREATIVITIES = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: String(n) }))
+
+watch(engine, () => {
+  // 切换引擎后倍数回落到各自默认值，避免出现当前引擎不支持的倍数
+  scale.value = engine.value === 'kandinsky' ? '2' : '2'
+})
 
 const MODES = [
   { value: 'single', label: t('upscale.modeSingle') },
@@ -138,6 +154,7 @@ async function submit() {
     }
     form.append('engine', engine.value)
     form.append('scale', String(scale.value))
+    form.append('creativity', String(creativity.value))
     const res = await api.submitUpscale(form)
     taskId = res.task_id
     if (taskId) {
@@ -178,6 +195,11 @@ async function submit() {
 
         <label>{{ t('upscale.scale') }}</label>
         <RatioSelector v-model="scale" :options="SCALES" />
+
+        <template v-if="engine === 'kandinsky'">
+          <label>{{ t('upscale.creativity') }}</label>
+          <RatioSelector v-model="creativity" :options="CREATIVITIES" />
+        </template>
       </FieldGroup>
 
       <div class="execute">

@@ -213,6 +213,17 @@ upscale:
       realesrgan-x4plus:
         # ncnn 模型基名（model_dir 下 realesrgan-x4plus.param / .bin）
         model: realesrgan-x4plus
+  # Kandinsky ImageSR 2.0 潜空间超分（sd.cpp DGL 运行时，Vulkan 后端）
+  kandinsky:
+    # 含 DGL 运行时的 sd-cli 新构建；与 image.sd-cli 的旧版 img_gen 引擎分开配置
+    exe: D:/Program Files/sd_cpp/bin/sd-cli.exe
+    # 模型根目录（dit gguf / vae ae.safetensors / *.dgl 脚本平铺于此）
+    model_dir: models/Kandinsky-ImageSR
+    script: upscale.dgl
+    dit: Kandinsky-ImageSR-2.0-x1-Q8_0.gguf
+    vae: ae.safetensors
+    default_factor: 2
+    default_creativity: 4
 
 # ---- 共通 LLM：ninfer CLI（提示词优化 / 随机提示词 / 中译英）----
 llm:

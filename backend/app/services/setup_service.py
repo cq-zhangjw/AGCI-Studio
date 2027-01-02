@@ -93,12 +93,18 @@ def _build_groups() -> Dict[str, Dict[str, Any]]:
         "models": [_entry(paths.TTS_MODEL_DIR, is_dir=True)],
     }
 
-    # 超分 Real-ESRGAN
+    # 超分：Real-ESRGAN（ncnn-vulkan）+ Kandinsky ImageSR（sd.cpp DGL）
+    _upscale_cli = [_entry(paths.REALESRGAN_EXE.parent, is_dir=True)]
+    if paths.KANDINSKY_EXE and paths.KANDINSKY_EXE.parent.exists():
+        _upscale_cli.append(_entry(paths.KANDINSKY_EXE.parent, is_dir=True))
+    _upscale_models = [_entry(paths.REALESRGAN_MODEL_DIR, is_dir=True)]
+    if paths.KANDINSKY_MODEL_DIR:
+        _upscale_models.append(_entry(paths.KANDINSKY_MODEL_DIR, is_dir=True))
     groups["upscale"] = {
-        "label": "Real-ESRGAN",
+        "label": "超分引擎",
         "kind": "upscale",
-        "cli": [_entry(paths.REALESRGAN_EXE.parent, is_dir=True)],
-        "models": [_entry(paths.REALESRGAN_MODEL_DIR, is_dir=True)],
+        "cli": _upscale_cli,
+        "models": _upscale_models,
     }
 
     # 共通 LLM ninfer（engine 目录含 exe 与依赖 dll；模型为单个 .ninfer 文件）

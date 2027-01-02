@@ -395,11 +395,16 @@ async def submit_upscale(
     src_image: Optional[str] = Form(None),
     engine: str = Form("realesrgan"),
     scale: int = Form(2),
+    creativity: int = Form(4),
 ):
-    if engine != "realesrgan":
+    if engine not in ("realesrgan", "kandinsky"):
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": f"不支持的放大引擎: {engine}"})
-    if scale not in (2, 3, 4):
+    if engine == "realesrgan" and scale not in (2, 3, 4):
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "Real-ESRGAN 倍数仅支持 2/3/4"})
+    if engine == "kandinsky" and scale not in (1, 2, 4):
+        raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "Kandinsky ImageSR 倍数仅支持 1/2/4"})
+    if not (0 <= creativity <= 8):
+        raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "creativity 取值范围 0~8"})
     if image is None and not (src_stamp and src_image):
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "需要上传图片或指定 src_stamp/src_image"})
     pre_task = manager.pre_register("upscale")
@@ -408,6 +413,7 @@ async def submit_upscale(
         payload = {
             "engine": engine,
             "scale": scale,
+            "creativity": creativity,
             "_image_path": str(image_path),
         }
         task = manager.submit(
@@ -753,6 +759,8 @@ def execute_task(task) -> list[Path]:
     if task.type == "outpaint":
         return qwen_service.outpaint(task, Path(task.payload["_image_path"]))
     if task.type == "upscale":
+        if task.payload.get("engine") == "kandinsky":
+            return upscale_service.upscale_image_kandinsky(task, Path(task.payload["_image_path"]))
         return upscale_service.upscale_image_realesrgan(task, Path(task.payload["_image_path"]))
     if task.type == "text-to-video":
         return h3_video_service.generate(task, "t2va")

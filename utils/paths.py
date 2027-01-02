@@ -433,6 +433,16 @@ REALESRGAN_MODEL_DIR: Path = _resolve(_esr.get("model_dir"))  # type: ignore[ass
 REALESRGAN_EXE: Path = _resolve(_esr.get("exe"))  # type: ignore[assignment]
 _esr_cfg = _esr.get("model_config") or {}
 
+# Kandinsky ImageSR 2.0 潜空间超分（sd.cpp DGL 运行时）
+_ksr = _cli("upscale", "kandinsky")
+KANDINSKY_MODEL_DIR: Optional[Path] = _resolve(_ksr.get("model_dir"))
+KANDINSKY_EXE: Optional[Path] = _resolve(_ksr.get("exe"))
+KANDINSKY_SCRIPT: Optional[Path] = _rel(KANDINSKY_MODEL_DIR, _ksr.get("script"))
+KANDINSKY_DIT: Optional[Path] = _rel(KANDINSKY_MODEL_DIR, _ksr.get("dit"))
+KANDINSKY_VAE: Optional[Path] = _rel(KANDINSKY_MODEL_DIR, _ksr.get("vae"))
+KANDINSKY_DEFAULT_FACTOR: int = int(_ksr.get("default_factor") or 2)
+KANDINSKY_DEFAULT_CREATIVITY: int = int(_ksr.get("default_creativity") or 4)
+
 
 def realesrgan_model(name: Optional[str] = None) -> str:
     """按模型名返回 ncnn 模型基名；缺失时回退到首个配置项。"""
@@ -541,6 +551,11 @@ def health_check() -> List[Dict[str, Any]]:
     _add("upscale", "realesrgan model_dir", "dir", REALESRGAN_MODEL_DIR)
     for name in _esr_cfg:
         _add("upscale", f"realesrgan {name}", "model", REALESRGAN_MODEL_DIR / realesrgan_model(name))
+
+    _add("upscale", "kandinsky cli", "exe", KANDINSKY_EXE)
+    _add("upscale", "kandinsky script", "model", KANDINSKY_SCRIPT)
+    _add("upscale", "kandinsky dit", "model", KANDINSKY_DIT)
+    _add("upscale", "kandinsky vae", "model", KANDINSKY_VAE)
 
     _add("llm", "ninfer cli", "exe", NINFER_EXE)
     _add("llm", "ninfer model", "model", NINFER_MODEL)
