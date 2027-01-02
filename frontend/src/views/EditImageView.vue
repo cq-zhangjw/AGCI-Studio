@@ -100,17 +100,27 @@ const viewingRunning = ref(false)
 
 const latestTask = ref<any>(null)
 
-// 编辑可用模型（后端白名单：Qwen 标准 + FLUX.2/FLUX.3 Klein 参考图编辑 + LongCat-Image-Edit）
-const EDIT_MODELS = [
+// 编辑可用模型（后端白名单：Qwen 系列 + FLUX.2/FLUX.3 Klein 参考图编辑 + LongCat-Image-Edit）
+const QWEN_EDIT_MODELS = [
   { value: 'qwen-image-2.1', name: 'Qwen-Image-2.1' },
+  { value: 'qwen-image-2.1-turbo', name: 'Qwen-Image-2.1 Turbo' },
+  { value: 'qwen-image-2.1-8step', name: 'Qwen-Image-2.1 8step' },
+]
+const EDIT_MODELS = [
+  ...QWEN_EDIT_MODELS,
   { value: 'flux-2-klein-9b', name: 'FLUX.2 Klein 9B' },
   { value: 'flux-3-klein', name: 'FLUX.3 Klein' },
   { value: 'longcat-image-edit', name: 'LongCat-Image-Edit' },
 ]
 
-// 各模型默认步数（FLUX.2 蒸馏模型 4 步；FLUX.3 Klein 16 步；LongCat Edit 28 步）
+// 姿势迁移（双图：人物主体 + 姿势参考）仅放开 Qwen-Image 系列；其余模式保留全部可编辑模型
+const modelOptions = computed(() => (mode.value === 'pose' ? QWEN_EDIT_MODELS : EDIT_MODELS))
+
+// 各模型默认步数（Qwen 标准版 24；Turbo/8step 蒸馏 8 步；FLUX.2 蒸馏 4 步；FLUX.3 Klein 16 步；LongCat Edit 28 步）
 const EDIT_STEP_DEFAULT: Record<string, number> = {
   'qwen-image-2.1': 24,
+  'qwen-image-2.1-turbo': 8,
+  'qwen-image-2.1-8step': 8,
   'flux-2-klein-9b': 4,
   'flux-3-klein': 16,
   'longcat-image-edit': 28,
@@ -285,6 +295,10 @@ watch(mode, () => {
   curStamp.value = ''
   resultUrl.value = ''
   histBefore.value = ''
+  // 姿势迁移仅放开 Qwen-Image 系列；进入该模式时若当前模型不在千问子集，回落标准版
+  if (mode.value === 'pose' && !QWEN_EDIT_MODELS.some((m) => m.value === model.value)) {
+    model.value = 'qwen-image-2.1'
+  }
   // 切换模式不自动回填历史首条，保持空表单；用户点选历史后再回填
   curHistIndex.value = -1
 })
@@ -712,7 +726,7 @@ async function submit() {
       </div>
 
       <FieldGroup :title="t('edit.model')">
-        <ModelSelector v-model="model" model-id="qwen-image-2.1" :options="EDIT_MODELS" />
+        <ModelSelector v-model="model" model-id="qwen-image-2.1" :options="modelOptions" />
       </FieldGroup>
 
       <FieldGroup :title="mode === 'single' ? t('edit.srcSingle') : mode === 'pose' ? t('edit.srcPose') : t('edit.srcFusion')">

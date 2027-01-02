@@ -30,7 +30,16 @@ manager = None  # type: ignore
 _STAMP_RE = re.compile(r"(\d{8}_\d{6})")
 
 # 支持参考图编辑的图像模型（FLUX.2 / FLUX.3 Klein 统一支持文生图与参考图编辑；LongCat-Image-Edit 为纯参考图编辑）
-_EDITABLE_MODELS = {"qwen-image-2.1", "flux-2-klein-9b", "flux-3-klein", "longcat-image-edit"}
+_EDITABLE_MODELS = {
+    "qwen-image-2.1",
+    "qwen-image-2.1-turbo",
+    "qwen-image-2.1-8step",
+    "flux-2-klein-9b",
+    "flux-3-klein",
+    "longcat-image-edit",
+}
+# 姿势迁移（双图：人物主体 + 姿势参考）仅放开 Qwen-Image 系列，蒸馏 Turbo/8step 同架构可走同一参考图链路
+_POSE_MODELS = {"qwen-image-2.1", "qwen-image-2.1-turbo", "qwen-image-2.1-8step"}
 
 
 def _to_web_paths(paths) -> list[str]:
@@ -180,9 +189,8 @@ async def submit_edit(
     pose_ref: Optional[str] = Form(None),  # pose 模式：姿势库选图文件名（与上传姿势图二选一）
 ):
     is_pose = mode == "pose"
-    if is_pose:
-        # 姿势迁移固定走 Qwen-Image-2.1
-        model = "qwen-image-2.1"
+    if is_pose and model not in _POSE_MODELS:
+        raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "姿势迁移仅支持 Qwen-Image 系列模型"})
     if model not in _EDITABLE_MODELS:
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": f"不支持的模型: {model}"})
     if (width is None) != (height is None):
