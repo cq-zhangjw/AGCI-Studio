@@ -175,15 +175,19 @@ def edit_image(task, image_path: Path, mark_path: Optional[Path], mask_path: Opt
     )
     image_paths: list = p.get("_image_paths") or []
 
-    # PE-I2I 前置增强（姿势迁移等）：先把短指令 + 参考图扩写成结构化提示词，再喂扩散模型。
+    # PE-I2I 前置增强（姿势迁移 / 图像精修等）：先把短指令 + 参考图扩写成结构化提示词，再喂扩散模型。
     # 参考图顺序即 <image1>/<image2>：image1=人物主体，image2=姿势参考。
-    if p.get("use_pe") and image_paths and _is_qwen_image(p.get("model", "")):
+    # 精修单图（_image_path）同样作为 PE 参考图传入。
+    pe_ref_paths = list(image_paths)
+    if not pe_ref_paths and image_path is not None:
+        pe_ref_paths = [str(image_path)]
+    if p.get("use_pe") and pe_ref_paths and _is_qwen_image(p.get("model", "")):
         from utils import pe_i2i_util
 
         try:
             task.add_log("PE-I2I 提示词增强中…")
             enhancer = pe_i2i_util.PEI2IEnhancer(log_callback=task.add_log)
-            pe_result = enhancer.enhance(image_paths, p["prompt"], seed=p.get("seed"))
+            pe_result = enhancer.enhance(pe_ref_paths, p["prompt"], seed=p.get("seed"))
             rewritten = (pe_result.get("rewritten_prompt") or "").strip()
             if rewritten:
                 p["optimized_prompt"] = rewritten

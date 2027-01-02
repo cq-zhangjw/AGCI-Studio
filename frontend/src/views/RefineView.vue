@@ -4,6 +4,7 @@ import { api, assetUrl } from '@/api/client'
 import Badge from '@/components/Badge.vue'
 import BeforeAfterSlider from '@/components/BeforeAfterSlider.vue'
 import LogModal from '@/components/LogModal.vue'
+import ModelSelector from '@/components/ModelSelector.vue'
 import { useI18n } from '@/i18n'
 import { useTaskStore } from '@/stores/task'
 import type { OutputRun } from '@/types'
@@ -11,10 +12,22 @@ import type { OutputRun } from '@/types'
 const { t } = useI18n()
 const store = useTaskStore()
 
-// 图像精修：仅开放 Qwen-Image-2.1（后端 precise_edit：原图 + 二值遮罩双参考，mask 外合成回原图）
-const MODEL_ID = 'qwen-image-2.1'
-const STEPS = 24
+// 图像精修：Qwen-Image 系列（标准版 / Turbo / 8step），后端 precise_edit：原图 + 二值遮罩双参考，mask 外合成回原图
+const REFINE_MODELS = [
+  { value: 'qwen-image-2.1', name: 'Qwen-Image-2.1' },
+  { value: 'qwen-image-2.1-turbo', name: 'Qwen-Image-2.1 Turbo' },
+  { value: 'qwen-image-2.1-8step', name: 'Qwen-Image-2.1 8step' },
+]
+// 各模型默认步数（标准版 24；Turbo/8step 蒸馏 8 步）
+const REFINE_STEP_DEFAULT: Record<string, number> = {
+  'qwen-image-2.1': 24,
+  'qwen-image-2.1-turbo': 8,
+  'qwen-image-2.1-8step': 8,
+}
 const FEATHER = 20
+const model = ref('qwen-image-2.1')
+const usePe = ref(false)
+const isQwenModel = computed(() => model.value.startsWith('qwen-image'))
 /** 框选小于该比例（占短边）视为单击，落地一个默认小框 */
 const CLICK_BOX = 0.08
 const MIN_DRAG = 0.012
@@ -487,12 +500,13 @@ async function submit() {
       if (mark) fd.append('mark', new File([mark], 'mark.png', { type: 'image/png' }), 'mark.png')
     }
     fd.append('prompt', promptText.value.trim())
-    fd.append('model', MODEL_ID)
+    fd.append('model', model.value)
     fd.append('mode', 'refine')
     fd.append('annotation_style', 'mask')
     fd.append('composite', 'true')
     fd.append('feather', String(FEATHER))
-    fd.append('num_inference_steps', String(STEPS))
+    fd.append('num_inference_steps', String(REFINE_STEP_DEFAULT[model.value] ?? 24))
+    fd.append('use_pe', String(usePe.value))
     // 标注随任务存档，历史回看时可复原框与描述
     fd.append(
       'marks',
@@ -581,6 +595,11 @@ async function openRun(run: OutputRun, img: string) {
   marks.value = restored
   activeMarkId.value = null
   promptText.value = ''
+  const params = (run.params || {}) as Record<string, unknown>
+  if (typeof params.model === 'string' && REFINE_MODELS.some((m) => m.value === params.model)) {
+    model.value = params.model
+  }
+  usePe.value = params.use_pe === true
   syncAnnotated()
   if (user) {
     promptText.value = [user, ...promptText.value.split('\n').filter(Boolean)].join('\n')
@@ -680,9 +699,9 @@ onBeforeUnmount(() => {
       <div class="stage-head">
         <h2 class="panel-title">
           {{ t('refine.title') }}
-          <Badge type="brand" :dot="false">Qwen-Image-2.1</Badge>
         </h2>
         <div class="stage-tools">
+          <ModelSelector v-model="model" model-id="qwen-image-2.1" :options="REFINE_MODELS" />
           <div v-if="afterUrl" class="view-seg">
             <button type="button" :class="{ on: viewMode === 'compare' }" @click="setViewMode('compare')">
               {{ t('refine.compare') }}
@@ -814,6 +833,10 @@ onBeforeUnmount(() => {
           </div>
           <div class="prompt-meta">
             <span v-if="marks.length" class="chip">{{ t('refine.markCount', { n: marks.length }) }}</span>
+            <label v-if="isQwenModel" class="pe-check">
+              <input type="checkbox" v-model="usePe" />
+              <span>{{ t('edit.usePe') }}</span>
+            </label>
             <span v-if="store.activeCount > 0" class="queue">{{ t('refine.queueHint') }}</span>
           </div>
         </div>
@@ -1229,6 +1252,18 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   min-height: 16px;
+}
+.pe-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.pe-check input {
+  accent-color: var(--primary);
+  cursor: pointer;
 }
 .chip {
   font-size: 11px;

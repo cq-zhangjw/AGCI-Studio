@@ -40,6 +40,8 @@ _EDITABLE_MODELS = {
 }
 # 姿势迁移（双图：人物主体 + 姿势参考）仅放开 Qwen-Image 系列，蒸馏 Turbo/8step 同架构可走同一参考图链路
 _POSE_MODELS = {"qwen-image-2.1", "qwen-image-2.1-turbo", "qwen-image-2.1-8step"}
+# 图像精修（单图 + 遮罩局部重绘）同样仅放开 Qwen-Image 系列
+_REFINE_MODELS = {"qwen-image-2.1", "qwen-image-2.1-turbo", "qwen-image-2.1-8step"}
 
 
 def _to_web_paths(paths) -> list[str]:
@@ -191,6 +193,8 @@ async def submit_edit(
     is_pose = mode == "pose"
     if is_pose and model not in _POSE_MODELS:
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "姿势迁移仅支持 Qwen-Image 系列模型"})
+    if mode == "refine" and model not in _REFINE_MODELS:
+        raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": "图像精修仅支持 Qwen-Image 系列模型"})
     if model not in _EDITABLE_MODELS:
         raise HTTPException(status_code=400, detail={"code": "INVALID_PARAM", "message": f"不支持的模型: {model}"})
     if (width is None) != (height is None):
@@ -277,6 +281,7 @@ async def submit_edit(
             "seed": seed,
             "composite": composite,
             "feather": feather,
+            "use_pe": bool(use_pe),
             "width": width,
             "height": height,
         }

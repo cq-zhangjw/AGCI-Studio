@@ -288,13 +288,14 @@ const modeRuns = computed(() => histRuns.value.filter((r) => runMode(r) === mode
 const galleryFilter = computed(() => (r: OutputRun) =>
   r.stamp.startsWith('task:') || runMode(r) === mode.value,
 )
-// 切换模式 → 浏览对应模式历史（默认选中第一组）；清空跨模式残留（结果/历史原图），素材各自独立保留
+// 切换模式 → 浏览对应模式历史；清空跨模式残留（结果/历史原图/已选素材），避免上一模式图片带到下一模式
 watch(mode, () => {
   viewingHistory.value = true
   viewingRunning.value = false
   curStamp.value = ''
   resultUrl.value = ''
   histBefore.value = ''
+  clearSourceMedia()
   // 姿势迁移仅放开 Qwen-Image 系列；进入该模式时若当前模型不在千问子集，回落标准版
   if (mode.value === 'pose' && !QWEN_EDIT_MODELS.some((m) => m.value === model.value)) {
     model.value = 'qwen-image-2.1'
@@ -469,6 +470,19 @@ function clearPose() {
   poseRefName.value = ''
   poseSrcMode.value = false
   poseSrcUrl.value = ''
+}
+
+// 切换模式时清空全部跨模式素材：单图主体 / 融合九宫格 / 姿势参考，避免上一模式选中的图片残留到下一模式
+function clearSourceMedia() {
+  imageFile.value = null
+  srcMode.value = false
+  srcStamp.value = ''
+  srcImage.value = ''
+  originalUrl.value = ''
+  fusionFiles.value = Array(6).fill(null)
+  fusionSrcMode.value = false
+  fusionSrcUrls.value = Array(6).fill('')
+  clearPose()
 }
 
 function onSelect(p: { url: string; stamp: string; image: string; prompt: string; source?: string; sources?: string[]; params?: Record<string, unknown> | null }) {
